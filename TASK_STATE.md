@@ -1908,3 +1908,54 @@ captures publish.
   changes (conventional commits per repo AGENTS.md) and record hashes in
   NOTES.md. Hardware port remains blocked on the flagged feedback signals
   and on re-identifying DVT_S2/S3 coefficients for the real surfaces.
+
+## 2026-12-10 resume audit + run 3 verification (04_36_11.ulg)
+
+- Resume checks: branch agent/transition-tuning, HEAD d7da68abb3, working
+  tree clean. The pitch-loop work was already checkpointed in bb15aa8854
+  (feat(vtol): gated dual-VTOL transition with altitude pitch loop; plant in
+  submodule 242cf50) — nothing stranded in the working tree. No live PX4/gz
+  process or tmux session existed at resume; a fresh 4501 instance was
+  launched and reused for the whole run.
+- Code audit of the correction (standard.cpp:366-415, NED z/vz down-positive,
+  pitch nose-up-positive), gains DVT_TR_Z_P=0.7/s, DVT_TR_V_P=0.026 rad s/m,
+  DVT_TR_I_TC=6 s, DVT_TR_P_LIM=14 deg:
+  - Above target (z_error<0) and climbing (vz<0): vz_command>0,
+    pitch_pd<0, trim_rate<0 => correction nose-down. Verified numerically.
+  - Below target (z_error>0) and descending (vz>0): all signs reverse =>
+    correction nose-up. Verified numerically.
+  - Bounded: correction and trim both clamped to +/-14 deg; correction
+    faded by wing_share in [0,1]; integrator only runs with fresh z/vz,
+    airspeed >= blend, wing_share>0.5, dt clamped to [0,0.1] s.
+  - Saturation: conditional integration refuses to integrate further into
+    a saturated correction; numeric 60 s above-target hold saturates trim
+    then unwinds cleanly when the error flips.
+  - Stale state: update_vtol_state zeroes _dual_transition_pitch_trim and
+    _dual_pitch_last_update whenever mode != TRANSITION_TO_FW — covers
+    quad-chute/abort (->MC), cancelled transition (->TRANSITION_TO_MC),
+    FW completion (->FW), and therefore every next transition starts at 0.
+- Live verification before arming: SYS_AUTOSTART=4501, CA_AIRFRAME=9,
+  DVH_RUN/DVT_EN/DVT_VEL_EN=1 set and read back, DVT_FWD_REQ=0,
+  SDLOG_PROFILE=147, tail servo ranges SV3/SV5 = -25..+25 deg, commander
+  disarmed with landed=True on the ground, VTOL state 3 (MC).
+- Flight (single `commander transition fw` after hover_ready): transition
+  accepted, state 4 at dt 11.3 s (19.2 m/s). Fwd: z-z0 [-0.40,+0.22] m,
+  |vz| max 0.42 m/s, pitch err mean 0.9 / max 3.0 deg, 0% saturation.
+  FW segment 22.3 s at 19.2-20.5 m/s, pitch err max 1.3 deg, 0% saturation.
+  Back-transition 16.5 s to MC hover. Touchdown, landed 119.82 s, normal
+  auto-disarm 121.83 s. No quad-chute/failsafe/disarm-denied messages.
+- Baseline comparison (baseline ULog 01_38_37.ulg, fixed +8 deg pitch,
+  no altitude loop, same dt-from-transition-start axis): first divergence
+  at dt ~4 s — baseline measured pitch 16.3 deg vs 8 deg command, vz -1.65
+  m/s climbing, z-z0 -1.13 m; by dt 10 s pitch 16.3 deg, vz -4.18 m/s,
+  z-z0 -10.1 m, still climbing to -92 m by dt 30 s, never state 4
+  (operator MC abort at dt ~25.7 s). Run 3 at dt 4 s: cmd 4.9 deg,
+  measured 6.6 deg, vz +0.12 m/s, z-z0 -0.40 m; state 4 at dt ~11-12 s.
+  Note the baseline also predates the Cem0 plant trim, FW_PR_IMAX=0.9,
+  FW_PSP_OFF=6 and VT_F_TRANS_THR=0.75 changes, so this is a
+  configuration-level comparison, not a loop-only ablation.
+- Conclusion: corrected command moves in the right direction AND measured
+  pitch tracks it (max 3.0 deg error fwd), so no further altitude-loop
+  gain is warranted; remaining authority fixes were the earlier plant
+  trim / IMAX / PSP_OFF changes. No code change in this run; docs
+  checkpoint only. Gates and quad-chute protections untouched throughout.

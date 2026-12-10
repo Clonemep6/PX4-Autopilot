@@ -17,3 +17,11 @@ feedback-signal hardware flags; TASK_STATE.md for the full diagnosis history.
 Not pushed (per standing instructions). Hardware port blockers: lift-rotor
 shaft-speed telemetry, surface position feedback, pitot airspeed, and
 re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
+
+## Resume verification (2026-12-10, run 3 = 04_36_11.ulg)
+
+- Code audit of pitch-loop signs/bounds/anti-windup/reset paths passed
+  (see TASK_STATE.md). Fresh-boot run at HEAD d7da68abb3 repeated the full
+  sequence: state 4 at dt 11.3 s, 22.3 s FW segment, MC recovery, landing
+  with normal disarm at 121.83 s. No code change required; this docs
+  commit records the audit and baseline-vs-new comparison.
