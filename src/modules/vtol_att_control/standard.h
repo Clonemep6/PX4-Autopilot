@@ -123,6 +123,8 @@ private:
       (ParamFloat<px4::params::DVT_TR_V_P>)_param_dvt_tr_v_p,
       (ParamFloat<px4::params::DVT_TR_I_TC>)_param_dvt_tr_i_tc,
       (ParamFloat<px4::params::DVT_TR_P_LIM>)_param_dvt_tr_p_lim,
+      (ParamFloat<px4::params::DVT_BK_Z_P>)_param_dvt_bk_z_p,
+      (ParamFloat<px4::params::DVT_BK_V_P>)_param_dvt_bk_v_p,
       (ParamFloat<px4::params::DVT_BK_OMEGA>)_param_dvt_bk_omega,
       (ParamFloat<px4::params::DVT_LD_AIR>)_param_dvt_ld_air,
       (ParamFloat<px4::params::DVT_LD_Z_P>)_param_dvt_ld_z_p,

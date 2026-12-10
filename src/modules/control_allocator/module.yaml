@@ -386,6 +386,26 @@ parameters:
           max: 5
           decimal: 3
           unit: 1/s
+        DVT_BK_Z_P:
+          description:
+            short: Back-transition altitude-to-climb-rate gain
+            long: Converts NED altitude error into a vertical-speed command for the dual-VTOL back-transition pitch loop. Separate from DVT_TR_Z_P so back-transition can be firmer than front-transition.
+          type: float
+          default: 1.4
+          min: 0
+          max: 10
+          decimal: 2
+          unit: 1/s
+        DVT_BK_V_P:
+          description:
+            short: Back-transition pitch vertical-speed gain
+            long: Converts vertical-speed error into a back-transition pitch command, in rad per m/s. Positive vertical velocity (descending) commands nose-up.
+          type: float
+          default: 0.052
+          min: 0
+          max: 0.35
+          decimal: 4
+          unit: rad s/m
         DVT_BK_OMEGA:
           description:
             short: Back-transition braking shaft-speed gate

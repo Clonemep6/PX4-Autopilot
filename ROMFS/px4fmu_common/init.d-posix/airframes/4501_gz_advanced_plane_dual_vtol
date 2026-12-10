@@ -80,7 +80,12 @@ param set DVT_LD_Z_P 0.8
 param set DVT_LD_V_P 0.6
 param set DVT_LD_DN 0.80
 param set DVT_LD_UP 1.20
-param set VT_B_PSHER_DLY 0.5
+param set VT_B_PSHER_DLY 0.25
+# Back-transition altitude pitch gains: firmer (2x) than front-transition
+# because the balloon builds in the first ~3 s of pusher hold. Pitch blend
+# itself runs over half of VT_B_TRANS_RAMP in code.
+param set DVT_BK_Z_P 1.4
+param set DVT_BK_V_P 0.052
 param set DVT_BK_OMEGA 500
 param set VT_B_TRANS_RAMP 2
 param set VT_B_TRANS_DUR 10
