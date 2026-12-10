@@ -2006,3 +2006,33 @@ captures publish.
      exit (yaw error max 0.1 deg) — expected, not instability.
   5. Infra: host suspension wedged gz mid-run (bb1); monitor now has a
      frozen-sim guard (GT timestamp unchanged x3 -> abort run).
+
+## 2026-12-10 landing-detector + tail-saturation fixes — runs cc1..cc4
+
+- Issue 1 (late-phase tail saturation, bb3 log): pitch on target (0+-1 deg,
+  P/FF ~0) dt7-12 but pitch integrator at -0.44 amplified by airspeed
+  scaling capped at FW_AIRSPD_MIN ((20/12)^2=2.78) -> prelimit -1.47,
+  output -1.0, tails -25 deg. Fix 4dd4d2c4: reset FW pitch integrator in
+  fw_rate_control during VTOL back-transition below FW_AIRSPD_MIN.
+- Issue 2 (landing detector deadlock/delay): EKF height reset at touchdown
+  (delta up to ~3 m) leaves LAND setpoint in pre-reset frame; pos control
+  holds hover thrust on ground (0.30-0.37) vs detector low-throttle
+  threshold 0.235 -> ground_contact never/stalled (bb5 deadlock, bb4 ~45 s,
+  bb3 ~25 s PX4 delays). Fix ad03ea04 + e2e43573: in mc_pos_control LAND
+  path, if descent demanded and |vz|<0.1 and |vxy|<0.5 sustained 2 s while
+  flying, latch into the existing ground-contact idle path until landed or
+  real motion resumes (first version lacked the latch: idle overwrote the
+  setpoint, timer reset each cycle — cc1). Detector logic unchanged.
+- cc1 (15 m, pre-latch): balloon 1.78/2.00 m, sat 0%/late0% (tail fix works),
+  detector stuck (v1 latch flaw) — vehicle killed armed on ground, partial.
+- cc2 (5 m): balloon 1.87/1.97, sat 0/0%, touchdown->landed 9.9 s, disarm +2.0 s.
+- cc3 (5 m): balloon 2.36/2.13, sat 0/0%, delay 6.3 s, disarm +2.0 s.
+- cc4 (15 m): balloon 1.85/2.01, sat 1%/late2%, delay 6.2 s, disarm +2.0 s.
+  (GT touchdown threshold crossing is approximate; delays include latch
+  timer 2 s + detector hysteresis.)
+- All cc runs: fwd 11.0-11.2 s, band +/-0.3 m, pitch err max <=2.9 deg,
+  FW sat 0%, yaw err max 0.1 deg, no adverse messages. Balloon residual
+  1.75-2.36 m (pitch lag + pusher spool hold) remains; heading slew
+  +26..56 deg is loiter-turn exit, not instability.
+- Stop criteria met: 3 consecutive clean runs (cc2-cc4). Sim stopped
+  disarmed; MIS_TAKEOFF_ALT restored to 5 (autosaved before kill).

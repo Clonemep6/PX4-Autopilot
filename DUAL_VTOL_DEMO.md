@@ -88,6 +88,19 @@ delays of 17–80 s (PX4) after touchdown on some boots (EKF height reset at
 touchdown; one boot deadlocked until a live crawl-speed workaround). See
 `TASK_STATE.md` for per-run details.
 
+
+Second fix round (same day, runs cc1–cc4): the late-phase tail saturation
+(37–41%) traced to the FW pitch integrator (−0.44) being amplified 2.78× by
+the capped airspeed scaling below 12 m/s — fixed by resetting the pitch
+integrator in back-transition below `FW_AIRSPD_MIN`. Landing-detector
+delays/deadlock (EKF height reset at touchdown leaving the LAND setpoint in
+the old frame, thrust held at hover against the ground) fixed in
+`mc_pos_control`: sustained descent-demand with ~zero velocity for 2 s now
+latches the existing ground-contact idle path until landed. Results:
+back-transition saturation 37–41% → 0–1% (late phase 0–2%), balloon
+1.75–2.36 m, touchdown→landed delay 80 s worst-case → 6–10 s, three
+consecutive clean runs (cc2–cc4). The detector itself was not modified.
+
 Evaluation against Gazebo ground truth (`vehicle_local_position_groundtruth`,
 logged for evaluation only — see §4): EKF z error vs ground truth was
 −0.43 m (forward) / −0.63 m (FW) in run 1 and +0.05 m / −0.15 m in run 2
