@@ -310,6 +310,19 @@ void FixedwingRateControl::Run()
 				_rate_control.resetIntegral();
 			}
 
+			// During a VTOL back-transition the FW pitch integrator carries the FW
+			// trim state into the low-speed regime, where the airspeed scaling
+			// (capped at FW_AIRSPD_MIN) amplifies it by up to (trim/min)^2 and
+			// saturates the tails long after pitch is on target (P/FF ~ 0,
+			// prelimit -1.47 in logs bb2-bb6). Below the minimum airspeed the
+			// wing has no useful pitch authority left and the lift rotors own
+			// pitch, so drop the pitch integrator there.
+			if (_vehicle_status.is_vtol && _vehicle_status.in_transition_mode
+			    && !_vehicle_status.in_transition_to_fw
+			    && airspeed < _param_fw_airspd_min.get()) {
+				_rate_control.resetIntegral(1);
+			}
+
 			// Update saturation status from control allocation feedback
 			// TODO: send the unallocated value directly for better anti-windup
 			Vector3<bool> diffthr_enabled(
