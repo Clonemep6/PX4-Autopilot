@@ -529,11 +529,24 @@ void MulticopterPositionControl::Run()
 			if (land_stuck_suspected) {
 				_land_stuck_time += dt;
 
-			} else {
+				if (_land_stuck_time > 2.f) {
+					_land_stuck_latched = true;
+				}
+
+			} else if (_vehicle_land_detected.landed || !flying
+				   || (vehicle_local_position.v_z_valid && fabsf(vehicle_local_position.vz) > 0.3f)
+				   || (vehicle_local_position.v_xy_valid
+				       && (vehicle_local_position.vx * vehicle_local_position.vx
+					   + vehicle_local_position.vy * vehicle_local_position.vy) > 1.f)) {
+				// The idle path below overwrites the setpoint with an empty
+				// one, which would drop descent_demanded next cycle and
+				// reset the timer before the detector can fire. Latch the
+				// idle until landed or real motion resumes.
 				_land_stuck_time = 0.f;
+				_land_stuck_latched = false;
 			}
 
-			const bool stuck_on_ground = (_land_stuck_time > 2.f);
+			const bool stuck_on_ground = _land_stuck_latched;
 
 			// Same condition as the [0, 0, 100] idle setpoint below: coupled, it points body_z down
 			// and limitTilt commands full tilt
