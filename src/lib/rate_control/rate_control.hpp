@@ -120,6 +120,21 @@ public:
 	 */
 	void getRateControlStatus(rate_ctrl_status_s &rate_ctrl_status);
 
+	// SITL diagnostic: terms of the most recent pitch-axis update()
+	// (pitch is axis 1). The update() return value is unchanged.
+	// i_term is the integrator value used in that output (captured
+	// before updateIntegral() advances it), not the post-update state.
+	void getPitchDiagnosticTerms(float &rate_error, float &p_term, float &i_term,
+				     float &d_term, float &ff_term, float &accel_sum) const
+	{
+		rate_error = _diag_rate_error_pitch;
+		p_term = _diag_p_pitch;
+		i_term = _diag_i_used_pitch;
+		d_term = _diag_d_pitch;
+		ff_term = _diag_ff_pitch;
+		accel_sum = _diag_accel_pitch;
+	}
+
 private:
 	void updateIntegral(matrix::Vector3f &rate_error, const float dt);
 
@@ -132,6 +147,14 @@ private:
 
 	// States
 	matrix::Vector3f _rate_int; ///< integral term of the rate controller
+
+	// SITL diagnostic: last pitch-axis terms from update()
+	float _diag_rate_error_pitch{0.f};
+	float _diag_p_pitch{0.f};
+	float _diag_i_used_pitch{0.f};
+	float _diag_d_pitch{0.f};
+	float _diag_ff_pitch{0.f};
+	float _diag_accel_pitch{0.f};
 
 	// Feedback from control allocation
 	matrix::Vector<bool, 3> _control_allocator_saturation_negative;

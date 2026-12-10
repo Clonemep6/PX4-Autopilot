@@ -134,6 +134,11 @@ private:
 	vehicle_rates_setpoint_s		_rates_sp{};
 	vehicle_status_s			_vehicle_status{};
 
+	// SITL diagnostic: pitch pre-limit/output of the current update (see .cpp)
+	float _diag_pitch_prelimit{0.f};
+	float _diag_pitch_output{0.f};
+	rate_ctrl_status_s _diag_rate_ctrl_status{};
+
 	perf_counter_t _loop_perf;
 
 	hrt_abstime _last_run{0};

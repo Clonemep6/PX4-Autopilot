@@ -420,11 +420,7 @@ void MulticopterPositionControl::Run()
 		}
 
 		_vehicle_land_detected_sub.update(&_vehicle_land_detected);
-		if (!_vehicle_control_mode.flag_armed || !_vehicle_control_mode.flag_multicopter_position_control_enabled) {
-			_dvt_velocity_active = false;
-			_dvt_speed = 0.f;
-		}
-
+		_dvt_vehicle_status_sub.update(&_dvt_vehicle_status);
 
 		if (_hover_thrust_estimate_sub.updated()) {
 			hover_thrust_estimate_s hte;
@@ -582,66 +578,53 @@ void MulticopterPositionControl::Run()
 
 			_control.setVelocityLimits(max_speed_xy, limit_speed_up, limit_speed_down);
 
-			// SITL commissioning: replace XY position hold with a bounded forward
-			// velocity setpoint. Keep the captured altitude and heading. Never
-			// activate on the ground or without a valid position estimate.
-			const bool dvt_requested = _param_dvt_vel_en.get() == 1
-						&& _param_dvt_fwd_req.get() == 1
-						&& _param_dvh_en.get() == 1
-						&& _vehicle_control_mode.flag_armed && flying
-						&& PX4_ISFINITE(states.yaw)
-						&& PX4_ISFINITE(states.position(2))
-						&& PX4_ISFINITE(states.velocity(0))
-						&& PX4_ISFINITE(states.velocity(1));
+			updateDvtForwardTask(vehicle_local_position, states, dt, true, flying, max_speed_xy);
+			const auto &dvt_output = _dvt_forward_task.output();
+			trajectory_setpoint_s control_setpoint = _setpoint;
 
-			if (dvt_requested && !_dvt_velocity_active) {
-				_dvt_heading = states.yaw;
-				_dvt_altitude = states.position(2);
-				_dvt_speed = 0.f;
-				_dvt_velocity_active = true;
-			}
+			// Keep the upstream trajectory intact so a mode change can release this
+			// override immediately, including landing/RTL/failsafe requests.
+			if (dvt_output.override_active) {
+				control_setpoint.timestamp = vehicle_local_position.timestamp_sample;
+				control_setpoint.position[2] = dvt_output.altitude;
+				control_setpoint.velocity[2] = NAN;
 
-			if (_dvt_velocity_active) {
-				if (dvt_requested) {
-					_dvt_speed = math::min(_dvt_speed + 0.5f * dt, 2.f);
+				for (float &acceleration : control_setpoint.acceleration) { acceleration = NAN; }
+
+				control_setpoint.yaw = dvt_output.heading;
+				control_setpoint.yawspeed = NAN;
+
+				if (dvt_output.state == dvt::ForwardState::Hold) {
+					control_setpoint.position[0] = dvt_output.hold_x;
+					control_setpoint.position[1] = dvt_output.hold_y;
+					control_setpoint.velocity[0] = NAN;
+					control_setpoint.velocity[1] = NAN;
 
 				} else {
-					_dvt_speed = math::max(_dvt_speed - 0.5f * dt, 0.f);
+					control_setpoint.position[0] = NAN;
+					control_setpoint.position[1] = NAN;
+					control_setpoint.velocity[0] = dvt_output.speed * cosf(dvt_output.heading);
+					control_setpoint.velocity[1] = dvt_output.speed * sinf(dvt_output.heading);
 				}
-
-				_setpoint.position[0] = NAN;
-				_setpoint.position[1] = NAN;
-				_setpoint.position[2] = _dvt_altitude;
-				_setpoint.velocity[0] = _dvt_speed * cosf(_dvt_heading);
-				_setpoint.velocity[1] = _dvt_speed * sinf(_dvt_heading);
-				_setpoint.velocity[2] = NAN;
-				_setpoint.acceleration[0] = NAN;
-				_setpoint.acceleration[1] = NAN;
-				_setpoint.acceleration[2] = NAN;
-				_setpoint.yaw = _dvt_heading;
-				_setpoint.yawspeed = NAN;
-
-				// On cancellation keep zero-velocity hold until the operator
-				// selects a new normal flight mode. Do not resume a stale XY target.
 			}
 
-			_control.setInputSetpoint(_setpoint);
+			_control.setInputSetpoint(control_setpoint);
 
 			// update states
-			if (!PX4_ISFINITE(_setpoint.position[2])
-			    && PX4_ISFINITE(_setpoint.velocity[2]) && (fabsf(_setpoint.velocity[2]) > FLT_EPSILON)
+			if (!PX4_ISFINITE(control_setpoint.position[2])
+			    && PX4_ISFINITE(control_setpoint.velocity[2]) && (fabsf(control_setpoint.velocity[2]) > FLT_EPSILON)
 			    && PX4_ISFINITE(vehicle_local_position.z_deriv) && vehicle_local_position.z_valid && vehicle_local_position.v_z_valid) {
 				// A change in velocity is demanded and the altitude is not controlled.
 				// Set velocity to the derivative of position
 				// because it has less bias but blend it in across the landing speed range
 				//  <  MPC_LAND_SPEED: ramp up using altitude derivative without a step
 				//  >= MPC_LAND_SPEED: use altitude derivative
-				float weighting = fminf(fabsf(_setpoint.velocity[2]) / _param_mpc_land_speed.get(), 1.f);
+				float weighting = fminf(fabsf(control_setpoint.velocity[2]) / _param_mpc_land_speed.get(), 1.f);
 				states.velocity(2) = vehicle_local_position.z_deriv * weighting + vehicle_local_position.vz * (1.f - weighting);
 			}
 
-			if ((!PX4_ISFINITE(_setpoint.velocity[0]) || !PX4_ISFINITE(_setpoint.velocity[1]))
-			    && (!PX4_ISFINITE(_setpoint.position[0]) || !PX4_ISFINITE(_setpoint.position[1]))) {
+			if ((!PX4_ISFINITE(control_setpoint.velocity[0]) || !PX4_ISFINITE(control_setpoint.velocity[1]))
+			    && (!PX4_ISFINITE(control_setpoint.position[0]) || !PX4_ISFINITE(control_setpoint.position[1]))) {
 				// Horizontal velocity is not controlled, reset the integrators to avoid
 				// over-corrections when starting again.
 				_control.resetIntegralXY();
@@ -655,12 +638,22 @@ void MulticopterPositionControl::Run()
 			if (_control.update(dt)) {
 
 				// Valid control update - store for fallback
-				_last_valid_setpoint = _setpoint;
+				_last_valid_setpoint = control_setpoint;
+				_last_valid_setpoint_dvt = dvt_output.override_active;
 
 			} else {
+				const bool dvt_override_failed = _dvt_forward_task.output().override_active;
+				_dvt_forward_task.release(dvt::ForwardReason::InvalidSetpoint);
+				_control.setDualVtolPitch(0.f);
 
 				// Initial update failed - Try fallback if within timeout
-				if (now < _last_valid_setpoint.timestamp + 200_ms) {
+				if (dvt_override_failed) {
+					// An invalid forward override must not survive as a fallback.
+					_last_valid_setpoint = PositionControl::empty_trajectory_setpoint;
+					_last_valid_setpoint_dvt = false;
+					_control.setInputSetpoint(generateFailsafeSetpoint(vehicle_local_position.timestamp_sample, states, false));
+
+				} else if (now < _last_valid_setpoint.timestamp + 200_ms) {
 					// Already moved into the current estimate frame by adjustSetpointForEKFResets()
 					_control.setInputSetpoint(_last_valid_setpoint);
 				}
@@ -696,6 +689,11 @@ void MulticopterPositionControl::Run()
 			_takeoff.updateTakeoffState(_vehicle_control_mode.flag_armed, _vehicle_land_detected.landed, false, 10.f, true,
 						    vehicle_local_position.timestamp_sample);
 			_control.resetIntegral();
+			updateDvtForwardTask(vehicle_local_position, states, dt, false, false, _param_mpc_xy_vel_max.get());
+		}
+
+		if ((_param_dvh_en.get() == 1 && _param_dvh_ca_airframe.get() == 9) || _dvt_last_status.timestamp != 0) {
+			publishDvtTransitionStatus(vehicle_local_position.timestamp_sample);
 		}
 
 		// Publish takeoff status
@@ -711,6 +709,116 @@ void MulticopterPositionControl::Run()
 	}
 
 	perf_end(_cycle_perf);
+}
+
+void MulticopterPositionControl::updateDvtForwardTask(const vehicle_local_position_s &position,
+		const PositionControlStates &states, float dt, bool controller_active, bool flying, float velocity_limit)
+{
+	dvt::ForwardConfig config{};
+	config.hover_altitude = _param_dvt_hov_alt.get();
+	config.hover_vz = _param_dvt_hov_vz.get();
+	config.hover_time = _param_dvt_hov_t.get();
+	config.hover_vxy = _param_dvt_hov_vxy.get();
+	config.hover_z_error = _param_dvt_hov_zerr.get();
+	config.land_timeout = _param_dvt_land_t.get();
+	config.speed = _param_dvt_vel_max.get();
+	config.acceleration = _param_dvt_acc_max.get();
+	config.deceleration = _param_dvt_dec_max.get();
+	config.pitch = math::radians(_param_dvt_pitch_sp.get());
+	config.pitch_rate = math::radians(_param_dvt_pit_rate.get());
+
+	dvt::ForwardInput input{};
+	input.now = hrt_absolute_time();
+	input.position_timestamp = position.timestamp;
+	input.land_timestamp = _vehicle_land_detected.timestamp;
+	input.dt = dt;
+	input.enabled = controller_active && _param_dvh_en.get() == 1 && _param_dvh_ca_airframe.get() == 9
+			&& _param_dvt_en.get() == 1 && _param_dvt_vel_en.get() == 1 && _param_dvh_run.get() == 1;
+	input.request = _param_dvt_fwd_req.get() == 1;
+	input.armed = _vehicle_control_mode.flag_armed;
+	input.flying = flying;
+	input.landed = _vehicle_land_detected.landed;
+	input.ground_contact = _vehicle_land_detected.ground_contact;
+	input.position_valid = position.xy_valid && position.z_valid && position.v_xy_valid && position.v_z_valid
+			       && position.heading_good_for_control;
+
+	// Commander publishes these at 2 Hz and on changes; local position and the
+	// outgoing authorization lease have separate, much shorter freshness checks.
+	const auto fresh = [&](uint64_t timestamp, uint64_t timeout) {
+		return timestamp != 0 && input.now >= timestamp && input.now - timestamp < timeout;
+	};
+	input.navigation_valid = fresh(_dvt_vehicle_status.timestamp, 1500_ms)
+				 && fresh(_vehicle_control_mode.timestamp, 1500_ms)
+				 && _dvt_vehicle_status.vehicle_type == vehicle_status_s::VEHICLE_TYPE_ROTARY_WING;
+	input.navigation_mode = _dvt_vehicle_status.nav_state;
+	input.failsafe = _dvt_vehicle_status.failsafe;
+	input.takeoff_complete = input.navigation_mode != vehicle_status_s::NAVIGATION_STATE_AUTO_TAKEOFF;
+	input.x = states.position(0);
+	input.y = states.position(1);
+	input.z = states.position(2);
+	input.vx = states.velocity(0);
+	input.vy = states.velocity(1);
+	input.vz = states.velocity(2);
+	input.heading = states.yaw;
+	input.altitude_setpoint = _setpoint.position[2];
+	input.velocity_limit = velocity_limit;
+
+	// An override may not hide a missing or malformed upstream trajectory. NAN
+	// means an uncontrolled quantity; infinity is never a valid setpoint.
+	input.setpoint_valid = fresh(_setpoint.timestamp, 300_ms);
+
+	for (int axis = 0; axis < 3; ++axis) {
+		input.setpoint_valid = input.setpoint_valid
+				       && (PX4_ISFINITE(_setpoint.position[axis]) || PX4_ISFINITE(_setpoint.velocity[axis])
+					   || PX4_ISFINITE(_setpoint.acceleration[axis]))
+				       && !std::isinf(_setpoint.position[axis]) && !std::isinf(_setpoint.velocity[axis])
+				       && !std::isinf(_setpoint.acceleration[axis]);
+	}
+
+	input.setpoint_valid = input.setpoint_valid
+			       && (PX4_ISFINITE(_setpoint.position[0]) == PX4_ISFINITE(_setpoint.position[1]))
+			       && (PX4_ISFINITE(_setpoint.velocity[0]) == PX4_ISFINITE(_setpoint.velocity[1]))
+			       && (PX4_ISFINITE(_setpoint.acceleration[0]) == PX4_ISFINITE(_setpoint.acceleration[1]))
+			       && !std::isinf(_setpoint.yaw) && !std::isinf(_setpoint.yawspeed);
+
+	const auto &output = _dvt_forward_task.update(config, input);
+
+	if (!output.override_active && _last_valid_setpoint_dvt) {
+		// A mode/failsafe/input release must also release the saved custom
+		// fallback, even if the incoming PX4 trajectory then fails validation.
+		_last_valid_setpoint = PositionControl::empty_trajectory_setpoint;
+		_last_valid_setpoint_dvt = false;
+	}
+
+	_control.setDualVtolPitch(output.override_active ? output.pitch : 0.f);
+}
+
+void MulticopterPositionControl::publishDvtTransitionStatus(uint64_t timestamp_sample)
+{
+	const auto &output = _dvt_forward_task.output();
+	dvt_transition_status_s status{};
+	status.timestamp = hrt_absolute_time();
+	status.timestamp_sample = timestamp_sample;
+	status.accepted_request_counter = output.accepted_request_counter;
+	status.state = static_cast<uint8_t>(output.state);
+	status.inhibit_reason = static_cast<uint8_t>(output.reason);
+	status.forward_authorized = output.forward_authorized;
+	status.override_active = output.override_active;
+	status.hover_ready = output.hover_ready;
+	status.forward_speed_setpoint = output.speed;
+	status.heading_setpoint = output.heading;
+	status.altitude_setpoint = output.altitude;
+	status.pitch_setpoint = output.pitch;
+
+	if (_dvt_last_status.timestamp == 0 || status.timestamp >= _dvt_last_status.timestamp + 100_ms
+	    || status.state != _dvt_last_status.state || status.inhibit_reason != _dvt_last_status.inhibit_reason
+	    || status.forward_authorized != _dvt_last_status.forward_authorized
+	    || status.override_active != _dvt_last_status.override_active
+	    || status.hover_ready != _dvt_last_status.hover_ready
+	    || status.accepted_request_counter != _dvt_last_status.accepted_request_counter) {
+		_dvt_transition_status_pub.publish(status);
+		_dvt_last_status = status;
+	}
 }
 
 trajectory_setpoint_s MulticopterPositionControl::generateFailsafeSetpoint(const hrt_abstime &now,
@@ -767,6 +875,21 @@ trajectory_setpoint_s MulticopterPositionControl::generateFailsafeSetpoint(const
 void MulticopterPositionControl::adjustSetpointForEKFResets(const vehicle_local_position_s &vehicle_local_position,
 		trajectory_setpoint_s &setpoint, trajectory_setpoint_s &fallback_setpoint)
 {
+	// The forward task owns captured references independently of the upstream
+	// trajectory. Move them into the new estimator frame before latching counters.
+	if (vehicle_local_position.xy_reset_counter != _xy_reset_counter
+	    || vehicle_local_position.z_reset_counter != _z_reset_counter) {
+		const bool xy_reset = vehicle_local_position.xy_reset_counter != _xy_reset_counter;
+		const bool z_reset = vehicle_local_position.z_reset_counter != _z_reset_counter;
+		_dvt_forward_task.resetPosition(xy_reset ? vehicle_local_position.delta_xy[0] : 0.f,
+						xy_reset ? vehicle_local_position.delta_xy[1] : 0.f,
+						z_reset ? vehicle_local_position.delta_z : 0.f);
+	}
+
+	if (vehicle_local_position.heading_reset_counter != _heading_reset_counter) {
+		_dvt_forward_task.resetHeading(vehicle_local_position.delta_heading);
+	}
+
 	auto apply_reset_deltas = [&](trajectory_setpoint_s & setpoint_to_adjust) {
 		if ((setpoint_to_adjust.timestamp != 0) && (setpoint_to_adjust.timestamp < vehicle_local_position.timestamp)) {
 			if (vehicle_local_position.xy_reset_counter != _xy_reset_counter) {

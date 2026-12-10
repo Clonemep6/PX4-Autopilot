@@ -63,3 +63,4 @@ px4_add_module(
 	)
 
 px4_add_functional_gtest(SRC MulticopterPositionControlTest.cpp LINKLIBS modules__mc_pos_control)
+px4_add_unit_gtest(SRC DvtForwardTaskTest.cpp)

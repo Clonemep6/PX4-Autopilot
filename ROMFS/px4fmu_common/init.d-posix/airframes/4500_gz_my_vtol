@@ -19,6 +19,13 @@ param set CA_AIRFRAME 9
 param set CA_METHOD 0
 param set DVH_EN 1
 param set DVH_RUN 0
+# Explicit test entry on each SITL boot; model/gain tuning remains saved.
+param set DVT_FWD_REQ 0
+param set DVT_COOP_EN 0
+param set DVT_PITCH_SP 0
+# Forward motion is inhibited until AUTO_TAKEOFF has finished and this minimum
+# height plus the active altitude target have been held steadily.
+param set DVT_HOV_ALT 2
 param set THR_MDL_FAC 0
 param set CA_R_REV 0
 param set CA_FAILURE_MODE 0
@@ -145,6 +152,9 @@ param set-default DVH_CY_P -0.086
 param set-default EKF2_HGT_REF 0
 param set-default EKF2_BARO_CTRL 1
 param set-default EKF2_BARO_NOISE 0.3
+
+# Enable validated airspeed for future fixed-wing transition
+airspeed_selector start
 
 # ---- Position-hold tuning (model-based starting point, not flight-validated) ----
 # PX4 already runs the cascade you want:

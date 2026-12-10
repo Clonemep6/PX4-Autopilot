@@ -56,6 +56,7 @@
 #include <uORB/PublicationMulti.hpp>
 #include <uORB/Subscription.hpp>
 #include <uORB/SubscriptionInterval.hpp>
+#include <uORB/topics/dvt_actuator_feedback.h>
 #include <uORB/topics/parameter_update.h>
 #include <uORB/topics/differential_pressure.h>
 #include <uORB/topics/sensor_gnss.h>
@@ -124,6 +125,7 @@ private:
 	bool subscribeNavsat(bool required);
 	bool subscribeOpticalFlow(bool required);
 
+	void dualVtolJointCallback(const gz::msgs::Model &msg);
 	void clockCallback(const gz::msgs::Clock &msg);
 	void airspeedCallback(const gz::msgs::AirSpeed &msg);
 	void airPressureCallback(const gz::msgs::FluidPressure &msg, uint8_t instance_index);
@@ -145,6 +147,9 @@ private:
 			 float &vel_north, float &vel_east, float &vel_down, uint8_t instance_index);
 
 	uORB::SubscriptionInterval                    _parameter_update_sub{ORB_ID(parameter_update), 1_s};
+
+	uORB::Publication<dvt_actuator_feedback_s> _dvt_actuator_feedback_pub{ORB_ID(dvt_actuator_feedback)};
+	uint64_t _last_dvt_joint_sample{};
 
 	// simulated sensors using the general-purpose driver wrappers
 	static constexpr uint8_t _MAX_GNSS_SENSORS = 2;
@@ -227,6 +232,7 @@ private:
 	const float _vel_markov_time = 0.85f;       // Velocity Markov process coefficient
 
 	DEFINE_PARAMETERS(
+		(ParamInt<px4::params::CA_AIRFRAME>) _ca_airframe,
 		(ParamInt<px4::params::SIM_GPS_USED>) _sim_gps_used,
 		(ParamInt<px4::params::SIM_GZ_EN_LIDAR>) _sim_gz_en_lidar,
 		(ParamInt<px4::params::SIM_GZ_EN_FLOW>) _sim_gz_en_flow,

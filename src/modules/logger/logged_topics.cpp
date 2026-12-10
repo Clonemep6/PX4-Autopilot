@@ -64,6 +64,9 @@ void LoggedTopics::add_default_topics()
 	add_topic("distance_sensor_mode_change_request");
 	add_topic("device_information", 900);
 	add_topic_multi("dronecan_node_status", 250);
+	add_optional_topic("dvt_actuator_feedback", 50);
+	add_optional_topic("dvt_control_status");
+	add_optional_topic("dvt_transition_status");
 	add_optional_topic("external_ins_attitude");
 	add_optional_topic("external_ins_global_position");
 	add_optional_topic("external_ins_local_position");
@@ -317,7 +320,7 @@ void LoggedTopics::add_high_rate_topics()
 {
 	// maximum rate to analyze fast maneuvers (e.g. for racing)
 	add_topic("manual_control_setpoint");
-	add_topic_multi("rate_ctrl_status", 20, 2);
+	add_topic_multi("rate_ctrl_status", 0, 2);
 	add_topic("sensor_combined");
 	add_topic("vehicle_angular_velocity");
 	add_topic("vehicle_attitude");

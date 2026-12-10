@@ -49,14 +49,29 @@ parameters:
       decimal: 1
     VT_PSHER_SLEW:
       description:
-        short: Pusher throttle ramp up slew rate
+        short: Pusher throttle ramp slew rate
         long: |-
           Defines the slew rate of the puller/pusher throttle during transitions.
-          Zero will deactivate the slew rate limiting and thus produce an instant throttle
-          rise to the transition throttle VT_F_TRANS_THR.
+          Zero disables front-transition slew limiting and makes a delayed
+          back-transition pusher stop immediate after VT_B_PSHER_DLY.
       type: float
       default: 0.33
       unit: 1/s
       min: 0
       increment: 0.01
       decimal: 2
+    VT_B_PSHER_DLY:
+      description:
+        short: Back-transition pusher hold time
+        long: |-
+          Keeps the current fixed-wing pusher command during the beginning of
+          a normal back transition so lift motors can restore thrust before the
+          aircraft intentionally slows. After this delay the pusher ramps down
+          at VT_PSHER_SLEW. Zero preserves the immediate-stop behavior.
+      type: float
+      default: 0.0
+      unit: s
+      min: 0.0
+      max: 10.0
+      increment: 0.1
+      decimal: 1

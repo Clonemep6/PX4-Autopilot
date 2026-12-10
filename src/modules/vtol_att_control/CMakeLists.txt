@@ -44,3 +44,6 @@ px4_add_module(
 		tiltrotor_params.yaml
 		vtol_att_control_params.yaml
 	)
+
+px4_add_unit_gtest(SRC DvtTakeoffGateTest.cpp)
+px4_add_unit_gtest(SRC DvtLoadTransferTest.cpp)

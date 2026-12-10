@@ -78,6 +78,7 @@ public:
 
 	PositionControl() = default;
 	void setDualVtolHover(bool enabled, float limit) { _dual_vtol_hover = enabled; _dual_tilt_limit = limit; }
+	void setDualVtolPitch(float pitch) { _dual_vtol_pitch = PX4_ISFINITE(pitch) ? math::constrain(pitch, -.17453293f, .17453293f) : 0.f; }
 	~PositionControl() = default;
 
 	/**
@@ -194,6 +195,7 @@ public:
 private:
 	bool _dual_vtol_hover{false};
 	float _dual_tilt_limit{0.0872664626f};
+	float _dual_vtol_pitch{0.f}; // radians; zero uses the original hover force split
 	// The range limits of the hover thrust configuration/estimate
 	static constexpr float HOVER_THRUST_MIN = 0.1f;
 	static constexpr float HOVER_THRUST_MAX = 0.9f;

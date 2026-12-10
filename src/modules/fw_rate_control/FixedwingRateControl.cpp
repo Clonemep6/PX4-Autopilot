@@ -416,6 +416,10 @@ void FixedwingRateControl::Run()
 					trim.copyTo(_vehicle_torque_setpoint.xyz);
 				}
 
+				// SITL diagnostic: stashed for rate_ctrl_status below (same update).
+				_diag_pitch_prelimit = control_u(1) + trim(1);
+				_diag_pitch_output = _vehicle_torque_setpoint.xyz[1];
+
 				float thrust_setpoint = _rates_sp.thrust_body[0];
 
 				// Zero thrust is passed through and maps to the motor's minimum output (PWM_MIN etc.).
@@ -441,11 +445,52 @@ void FixedwingRateControl::Run()
 
 				_vehicle_thrust_setpoint.xyz[0] = thrust_setpoint;
 
+				// SITL diagnostic: fill rate_ctrl_status from this same update
+				// (body_rates_setpoint/rates/angular_accel are in scope here).
+				{
+					float diag_err = 0.f, diag_p = 0.f, diag_i = 0.f, diag_d = 0.f, diag_ff = 0.f, diag_sum = 0.f;
+					_rate_control.getPitchDiagnosticTerms(diag_err, diag_p, diag_i, diag_d, diag_ff, diag_sum);
+					_diag_rate_ctrl_status.timestamp_sample = angular_velocity.timestamp_sample;
+					_diag_rate_ctrl_status.pitch_rate_sp = body_rates_setpoint(1);
+					_diag_rate_ctrl_status.pitch_rate_meas = rates(1);
+					_diag_rate_ctrl_status.pitch_rate_error = diag_err;
+					_diag_rate_ctrl_status.pitch_deriv_in = angular_accel(1);
+					_diag_rate_ctrl_status.pitch_p_term = diag_p;
+					_diag_rate_ctrl_status.pitch_i_term = diag_i;
+					_diag_rate_ctrl_status.pitch_d_term = diag_d;
+					_diag_rate_ctrl_status.pitch_ff_term = diag_ff;
+					_diag_rate_ctrl_status.pitch_accel_sum = diag_sum;
+					_diag_rate_ctrl_status.airspeed_scaling = _airspeed_scaling;
+					_diag_rate_ctrl_status.gain_compression_pitch = _gain_compression.getGains()(1);
+					_diag_rate_ctrl_status.pitch_trim = trim(1);
+					_diag_rate_ctrl_status.pitch_prelimit = _diag_pitch_prelimit;
+					_diag_rate_ctrl_status.pitch_output = _diag_pitch_output;
+					_diag_rate_ctrl_status.dt_s = dt;
+				}
+
 			}
 
 			// publish rate controller status
 			rate_ctrl_status_s rate_ctrl_status{};
 			_rate_control.getRateControlStatus(rate_ctrl_status);
+			// SITL diagnostic fields (integrators above are post-update state;
+			// pitch_i_term in the diagnostic block is the value used in the output)
+			rate_ctrl_status.timestamp_sample = _diag_rate_ctrl_status.timestamp_sample;
+			rate_ctrl_status.pitch_rate_sp = _diag_rate_ctrl_status.pitch_rate_sp;
+			rate_ctrl_status.pitch_rate_meas = _diag_rate_ctrl_status.pitch_rate_meas;
+			rate_ctrl_status.pitch_rate_error = _diag_rate_ctrl_status.pitch_rate_error;
+			rate_ctrl_status.pitch_deriv_in = _diag_rate_ctrl_status.pitch_deriv_in;
+			rate_ctrl_status.pitch_p_term = _diag_rate_ctrl_status.pitch_p_term;
+			rate_ctrl_status.pitch_i_term = _diag_rate_ctrl_status.pitch_i_term;
+			rate_ctrl_status.pitch_d_term = _diag_rate_ctrl_status.pitch_d_term;
+			rate_ctrl_status.pitch_ff_term = _diag_rate_ctrl_status.pitch_ff_term;
+			rate_ctrl_status.pitch_accel_sum = _diag_rate_ctrl_status.pitch_accel_sum;
+			rate_ctrl_status.airspeed_scaling = _diag_rate_ctrl_status.airspeed_scaling;
+			rate_ctrl_status.gain_compression_pitch = _diag_rate_ctrl_status.gain_compression_pitch;
+			rate_ctrl_status.pitch_trim = _diag_rate_ctrl_status.pitch_trim;
+			rate_ctrl_status.pitch_prelimit = _diag_rate_ctrl_status.pitch_prelimit;
+			rate_ctrl_status.pitch_output = _diag_rate_ctrl_status.pitch_output;
+			rate_ctrl_status.dt_s = _diag_rate_ctrl_status.dt_s;
 			rate_ctrl_status.timestamp = hrt_absolute_time();
 
 			_rate_ctrl_status_pub.publish(rate_ctrl_status);

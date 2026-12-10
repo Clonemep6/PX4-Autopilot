@@ -559,6 +559,18 @@ ControlAllocator::update_effectiveness_matrix_if_needed(EffectivenessUpdateReaso
 
 				maximum[selected_matrix](actuator_idx_matrix[selected_matrix]) = 1.f;
 
+				// The dual-VTOL allocator accounts for its pusher / aerodynamic
+				// surface slew before computing achieved forces and moments. A
+				// second limiter here would invalidate those residuals and delay
+				// immediate pusher inhibition on loss of authorization.
+				if (_effectiveness_source_id == EffectivenessSource::CUSTOM && _param_dvh_en.get() == 1
+				    && (((ActuatorType)actuator_type == ActuatorType::MOTORS && actuator_type_idx == 2)
+					|| ((ActuatorType)actuator_type == ActuatorType::SERVOS
+					    && (actuator_type_idx == 0 || actuator_type_idx == 1
+						|| actuator_type_idx == 2 || actuator_type_idx == 4)))) {
+					slew_rate[selected_matrix](actuator_idx_matrix[selected_matrix]) = 0.f;
+				}
+
 				++actuator_idx_matrix[selected_matrix];
 				++actuator_idx;
 			}

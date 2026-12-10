@@ -139,6 +139,16 @@ int GZBridge::init()
 		}
 	}
 
+	if (_ca_airframe.get() == 9) {
+		const std::string topic = "/world/" + _world_name + "/model/" + _model_name + "/joint_state";
+		gz::transport::SubscribeOptions options;
+		options.SetMsgsPerSec(100);
+
+		if (!_node.Subscribe(topic, &GZBridge::dualVtolJointCallback, this, options)) {
+			PX4_WARN("Dual VTOL joint feedback unavailable");
+		}
+	}
+
 	// ESC mixing interface
 	if (!_mixing_interface_esc.init(_model_name)) {
 		PX4_ERR("failed to init ESC output");
@@ -427,6 +437,56 @@ bool GZBridge::subscribeOpticalFlow(bool required)
 	}
 
 	return true;
+}
+
+void GZBridge::dualVtolJointCallback(const gz::msgs::Model &msg)
+{
+	const auto &stamp = msg.header().stamp();
+	const uint64_t sample = stamp.sec() * 1000000ULL + stamp.nsec() / 1000ULL;
+
+	if (sample == 0 || (sample >= _last_dvt_joint_sample && sample - _last_dvt_joint_sample < 20_ms)) {
+		return;
+	}
+
+	_last_dvt_joint_sample = sample;
+	dvt_actuator_feedback_s feedback{};
+	struct Channel {
+		const char *name;
+		float &value;
+		bool velocity;
+	};
+	Channel channels[] {
+		{"rotor_L_joint", feedback.shaft_rad_s[0], true},
+		{"rotor_R_joint", feedback.shaft_rad_s[1], true},
+		{"tilt_L_joint", feedback.nacelle_rad[0], false},
+		{"tilt_R_joint", feedback.nacelle_rad[1], false},
+		{"Swatch_L_joint", feedback.swash_rad[0], false},
+		{"Swatch_R_joint", feedback.swash_rad[1], false},
+		{"Folding_L1_joint", feedback.fold_rad[0], false},
+		{"Folding_L2_joint", feedback.fold_rad[1], false},
+		{"Folding_R1_joint", feedback.fold_rad[2], false},
+		{"Folding_R2_joint", feedback.fold_rad[3], false},
+		{"servo_0", feedback.surface_rad[0], false},
+		{"servo_1", feedback.surface_rad[1], false},
+		{"ruddervator_L_joint", feedback.surface_rad[2], false},
+		{"ruddervator_R_joint", feedback.surface_rad[3], false},
+	};
+
+	for (auto &channel : channels) {
+		channel.value = NAN;
+
+		for (const auto &joint : msg.joint()) {
+			if (joint.has_axis1() && joint.name() == channel.name) {
+				const auto &axis = joint.axis1();
+				channel.value = channel.velocity ? axis.velocity() : axis.position();
+				break;
+			}
+		}
+	}
+
+	feedback.timestamp = hrt_absolute_time();
+	feedback.timestamp_sample = std::min(sample, feedback.timestamp);
+	_dvt_actuator_feedback_pub.publish(feedback);
 }
 
 void GZBridge::clockCallback(const gz::msgs::Clock &msg)

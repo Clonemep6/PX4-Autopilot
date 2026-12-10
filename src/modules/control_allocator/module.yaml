@@ -31,77 +31,1019 @@ parameters:
                 1: Enabled
             default: 0
         DVT_EN:
-            description:
-                short: Enable dual VTOL pusher commissioning in SITL
-                long: |
-                  Experimental pusher-only test gate. Defaults off. Does not implement transition.
-                  Requires existing DVH_RUN arming and spool safety conditions.
-            type: enum
-            values:
-                0: Disabled
-                1: Enabled
-            default: 0
+          description:
+            short: Enable custom dual VTOL forward trajectory (SITL)
+            long: Requires DVH_RUN, DVT_VEL_EN and a fresh forward-request edge after stable hover. Does not shut down lift rotors or select stock PX4 fixed-wing mode.
+          type: enum
+          values:
+            0: Disabled
+            1: Enabled
+          default: 0
         DVT_PUSH_TEST:
-            description:
-                short: Dual VTOL pusher commissioning command
-                long: |
-                  SITL only. Normalized rear-pusher command, limited to 0.15.
-                  Set to zero before disarming. No airspeed or altitude protections.
-            type: float
-            min: 0
-            max: 0.15
-            decimal: 3
-            default: 0
+          description:
+            short: Deprecated pusher test input (ignored)
+            long: Retained for parameter compatibility. This interlocked implementation ignores this input; use an accepted DVT_FWD_REQ and DVT_FWD_THR ceiling.
+          type: float
+          min: 0
+          max: 0.15
+          decimal: 3
+          default: 0
         DVT_RAMP_EN:
-            description:
-                short: Enable slow pusher commissioning ramp (SITL only)
-                long: |
-                  Opt-in 0.03 normalized units per second slew for DVT_PUSH_TEST.
-                  Requires DVT_EN and normal hover safety gates. No transition
-                  state machine, position-mode override, or wing handover.
-            type: enum
-            values:
-                0: Disabled
-                1: Enabled
-            default: 0
+          description:
+            short: Deprecated pusher ramp switch (ignored)
+            long: Retained for compatibility. Forward pusher commands always use DVT_PUSH_UP and DVT_PUSH_DN slew limits.
+          type: enum
+          values:
+            0: Disabled
+            1: Enabled
+          default: 0
         DVT_VEL_EN:
+          description:
+            short: Enable owned dual VTOL forward trajectory
+            long: Captures heading and altitude on an accepted request, accelerates toward DVT_VEL_MAX, brakes on cancellation and holds the stopping position. Releases ownership on unsupported flight modes or invalid navigation.
+          type: enum
+          values:
+            0: Disabled
+            1: Enabled
+          default: 0
+        DVT_VEL_MAX:
+          description:
+            short: SITL forward commissioning target speed
+            long: 'Target forward ground speed in m/s. Default 2 preserves
+
+              the tested behavior. Not an airspeed or wing handover target.
+
+              '
+          type: float
+          default: 2.0
+          min: 0.5
+          max: 60.0
+          decimal: 1
+          increment: 0.5
+          unit: m/s
+        DVT_ACC_MAX:
+          description:
+            short: Forward velocity setpoint acceleration limit
+            long: Ground-speed trajectory slew; DVT_DEC_MAX independently sets cancellation deceleration. MPC_XY_VEL_MAX remains an additional ceiling.
+          type: float
+          default: 0.5
+          min: 0.1
+          max: 5.0
+          decimal: 1
+          increment: 0.1
+          unit: m/s^2
+        DVT_COMBINED_EN:
             description:
-                short: Enable dual VTOL velocity commissioning (SITL only)
+                short: SITL combined forward acceleration commissioning
                 long: |
-                  Disabled by default. With DVT_FWD_REQ, captures current yaw
-                  and altitude and ramps forward velocity to 2 m/s. Does not
-                  command pusher or tilt. Cancellation decelerates to zero
-                  velocity hold; change flight mode to resume normal navigation.
-            type: enum
-            values:
-                0: Disabled
-                1: Enabled
+                  Default off. When on, the forward pusher request requires
+                  DVT_EN and DVT_VEL_EN, and automatically enables pusher
+                  force compensation. No rotor shutdown or FW handover.
+                  Only for low-speed Gazebo testing. Does not validate
+                  pusher thrust direction or guarantee hover recovery.
+            type: boolean
+            default: 0
+        DVT_FF_EN:
+            description:
+                short: SITL pusher force feedforward compensation
+                long: |
+                  Disabled by default. When DVT_FWD_REQ is active, subtract
+                  estimated static pusher force from VTOL body-X demand.
+                  Only for low-speed Gazebo commissioning; no flight validation.
+            type: boolean
+            default: 0
+        DVT_FWD_ONLY:
+            description:
+                short: SITL forward-only VTOL Fx during transition
+                long: |
+                  Experimental: while a forward request is active, prevent
+                  the VTOL allocator from commanding negative body-X force
+                  to counteract rear-pusher thrust. Does not regulate pusher
+                  speed or provide a fixed-wing handover. Disabled by default.
+            type: boolean
+            default: 0
+        DVT_SURF_EN:
+            description:
+                short: SITL disarmed-only independent surface test
+                long: |
+                  Only when disarmed. Commands four existing surface servo slots.
+                  Never used for flight or active attitude control. Defaults off.
+            type: boolean
+            default: 0
+        DVT_SURF_FLT:
+            description:
+                short: SITL armed forward-flight surface verification
+                long: |
+                  Disabled by default. Only active with a forward transition request,
+                  speed governor enabled, fresh local velocity, and ground speed >=5 m/s.
+                  Limits each independent surface to +/-0.10 normalized and slews
+                  at 0.20 per second. Not automatic fixed-wing stabilization.
+            type: boolean
+            default: 0
+        DVT_COOP_DIAG:
+          description:
+            short: Print compact cooperative allocation status
+            long: Structured dvt_control_status is always published by this allocator. This switch additionally prints a compact one-second summary. All forces and moments are model estimates, not measured actuator forces.
+          type: boolean
+          default: 0
+        DVT_SURF_MIX:
+            description:
+                short: SITL manual aerodynamic mixer commissioning
+                long: |
+                  Disabled by default. Only active together with DVT_SURF_FLT
+                  during armed forward-flight commissioning. Provisional signs;
+                  not automatic attitude stabilization or fixed-wing handover.
+            type: boolean
+            default: 0
+        DVT_MIX_ROLL:
+            description:
+                short: SITL normalized manual differential aileron test
+            type: float
+            default: 0.0
+            min: -0.10
+            max: 0.10
+            decimal: 3
+        DVT_MIX_PITCH:
+            description:
+                short: SITL normalized manual symmetric V-tail test
+            type: float
+            default: 0.0
+            min: -0.10
+            max: 0.10
+            decimal: 3
+        DVT_MIX_YAW:
+            description:
+                short: SITL normalized manual differential V-tail test
+            type: float
+            default: 0.0
+            min: -0.10
+            max: 0.10
+            decimal: 3
+        DVT_SAIL_L:
+            description:
+                short: SITL left aileron normalized test command
+            type: float
+            default: 0.0
+            min: -0.7757
+            max: 0.7757
+            decimal: 3
+        DVT_SAIL_R:
+            description:
+                short: SITL right aileron normalized test command
+            type: float
+            default: 0.0
+            min: -0.7757
+            max: 0.7757
+            decimal: 3
+        DVT_SRV_L:
+            description:
+                short: SITL left ruddervator normalized test command
+            type: float
+            default: 0.0
+            min: -0.25
+            max: 0.25
+            decimal: 3
+        DVT_SRV_R:
+            description:
+                short: SITL right ruddervator normalized test command
+            type: float
+            default: 0.0
+            min: -0.25
+            max: 0.25
+            decimal: 3
+        DVT_SPD_CTL:
+            description:
+                short: SITL transition pusher speed governor
+                long: |
+                  Opt-in ground-velocity governor for forward transition only.
+                  Uses the current local velocity setpoint and local velocity.
+                  DVT_FWD_THR becomes a maximum throttle ceiling, not a fixed
+                  command. A stale or invalid velocity estimate inhibits the
+                  pusher. Experimental SITL only; not an airspeed controller.
+            type: boolean
             default: 0
         DVT_FWD_REQ:
-            description:
-                short: Request limited forward pusher commissioning (SITL)
-                long: |
-                  Defaults off. Ramps rear pusher only; DOES NOT disable XY
-                  position hold, command nacelle tilt, or implement transition.
-                  Test only with a restrained model. Requires DVT_EN and normal
-                  hover arming/spool gates. Zero cancels the request.
-            type: enum
-            values:
-                0: Disabled
-                1: Requested
-            default: 0
+          description:
+            short: Request custom forward trajectory after stable hover
+            long: Set to zero while qualifying hover, then set to one when dvt_transition_status reports hover_ready=true (READY or HOLD). A request held high on the ground is not queued. Zero commands braking followed by a new position hold. No lift-rotor shutdown occurs.
+          type: enum
+          values:
+            0: Disabled
+            1: Requested
+          default: 0
         DVT_FWD_THR:
-            description:
-                short: Forward commissioning pusher target (SITL)
-                long: |
-                  Normalized pusher command, 0 to 0.15. Rate limited to
-                  0.03 per second when DVT_FWD_REQ is enabled. Invalid values
-                  fail closed for the request without disabling hover.
-            type: float
-            min: 0
-            max: 0.15
-            decimal: 3
-            default: 0
+          description:
+            short: Forward pusher normalized speed ceiling
+            long: Maximum normalized shaft-speed command for the ground-speed governor. It is not thrust fraction. Requires explicit authorization from mc_pos_control. Invalid values inhibit the pusher without inhibiting hover.
+          type: float
+          min: 0
+          max: 1.0
+          decimal: 3
+          default: 0
+        DVT_HOV_ALT:
+          description:
+            short: Minimum local height for forward acceptance
+            long: Relative height above the recorded ground position. AUTO_TAKEOFF must also be complete and the active altitude setpoint must be reached before a forward request can be accepted.
+          type: float
+          default: 2.0
+          min: 0.2
+          max: 100
+          decimal: 5
+          unit: m
+        DVT_HOV_ZERR:
+          description:
+            short: Altitude error allowed for forward acceptance
+            long: Maximum absolute error from the active upstream altitude setpoint while qualifying the stable takeoff hover.
+          type: float
+          default: 0.25
+          min: 0.05
+          max: 5
+          decimal: 5
+          unit: m
+        DVT_HOV_VZ:
+          description:
+            short: Maximum vertical speed while qualifying hover
+          type: float
+          default: 0.3
+          min: 0.05
+          max: 2
+          decimal: 5
+          unit: m/s
+        DVT_HOV_VXY:
+          description:
+            short: Maximum horizontal speed while qualifying hover
+          type: float
+          default: 0.3
+          min: 0.05
+          max: 2
+          decimal: 5
+          unit: m/s
+        DVT_HOV_T:
+          description:
+            short: Required continuous stable hover before request
+          type: float
+          default: 2.0
+          min: 0.5
+          max: 20
+          decimal: 5
+          unit: s
+        DVT_TR_PITCH:
+          description:
+            short: Dual-VTOL front-transition pitch target
+            long: Separate wing-loading pitch used only during native front transition. Fixed-wing trim remains FW_PSP_OFF.
+          type: float
+          default: 8.0
+          min: 0
+          max: 12
+          decimal: 2
+          unit: deg
+        DVT_TR_Z_P:
+          description:
+            short: Forward-transition altitude-to-climb-rate gain
+            long: Converts NED altitude error into a vertical-speed command for the dual-VTOL front-transition pitch loop. Active only as the wing assumes load.
+          type: float
+          default: 0.7
+          min: 0
+          max: 10
+          decimal: 2
+          unit: 1/s
+        DVT_TR_V_P:
+          description:
+            short: Forward-transition pitch vertical-speed gain
+            long: Converts vertical-speed error into a transition pitch command, in rad per m/s. Positive vertical velocity (descending) commands nose-up.
+          type: float
+          default: 0.026
+          min: 0
+          max: 0.35
+          decimal: 4
+          unit: rad s/m
+        DVT_TR_I_TC:
+          description:
+            short: Forward-transition pitch trim time constant
+            long: Time constant of the pitch trim integrator that removes the steady altitude offset while the wing carries the aircraft. Larger values trim more slowly.
+          type: float
+          default: 6.0
+          min: 0.2
+          max: 20
+          decimal: 2
+          unit: s
+        DVT_TR_P_LIM:
+          description:
+            short: Forward-transition pitch correction limit
+            long: Maximum absolute altitude-hold correction added to the configured front-transition pitch.
+          type: float
+          default: 14.0
+          min: 0
+          max: 30
+          decimal: 2
+          unit: deg
+        DVT_LD_AIR:
+          description:
+            short: Airspeed for nominal full wing load
+            long: The nominal lift-rotor weight ramps from one at VT_ARSP_BLEND to zero at this measured airspeed. Altitude and vertical-speed feedback trim the schedule and can immediately restore rotor support.
+          type: float
+          default: 16.0
+          min: 10
+          max: 30
+          decimal: 2
+          unit: m/s
+        DVT_LD_Z_P:
+          description:
+            short: Transition rotor-unload altitude gain
+            long: NED altitude-error gain for the integrating rotor load-transfer controller.
+          type: float
+          default: 0.8
+          min: 0
+          max: 5
+          decimal: 3
+          unit: 1/s
+        DVT_LD_V_P:
+          description:
+            short: Transition rotor-unload vertical-speed gain
+            long: Vertical-speed damping for the integrating rotor load-transfer controller.
+          type: float
+          default: 0.6
+          min: 0
+          max: 5
+          decimal: 3
+        DVT_LD_DN:
+          description:
+            short: Maximum rotor unloading rate
+            long: Maximum reduction of vertical rotor thrust weight per second while the wing assumes the load.
+          type: float
+          default: 0.15
+          min: 0.01
+          max: 2
+          decimal: 3
+          unit: 1/s
+        DVT_LD_UP:
+          description:
+            short: Maximum rotor reloading rate
+            long: Maximum restoration of vertical rotor thrust weight per second. Keep above DVT_LD_DN for fail-safe recovery.
+          type: float
+          default: 0.6
+          min: 0.01
+          max: 5
+          decimal: 3
+          unit: 1/s
+        DVT_BK_OMEGA:
+          description:
+            short: Back-transition braking shaft-speed gate
+            long: Both measured lift shafts must reach this speed before nacelles vector for braking and before the dual-VTOL back-transition can complete.
+          type: float
+          default: 500.0
+          min: 100
+          max: 1000
+          decimal: 1
+          unit: rad/s
+        DVT_LAND_T:
+          description:
+            short: Land-detector freshness timeout
+            long: Land state is normally published at 1 Hz. Freshness must tolerate that cadence. Applies to forward authorization and the pusher, not the existing hover controller.
+          type: float
+          default: 2.0
+          min: 1.2
+          max: 5
+          decimal: 5
+          unit: s
+        DVT_DEC_MAX:
+          description:
+            short: Forward cancellation deceleration
+          type: float
+          default: 0.5
+          min: 0.1
+          max: 5
+          decimal: 5
+          unit: m/s^2
+        DVT_PITCH_SP:
+          description:
+            short: Common pitch attitude in authorized forward mode
+            long: Ramped common aircraft attitude target. Both rotors and surfaces respond through the same attitude/rate loops. Zero uses the original hover force-splitting math exactly.
+          type: float
+          default: 0.0
+          min: -10
+          max: 10
+          decimal: 5
+          unit: deg
+        DVT_PIT_RATE:
+          description:
+            short: Pitch attitude target slew
+          type: float
+          default: 2.0
+          min: 0.1
+          max: 10
+          decimal: 5
+          unit: deg/s
+        DVT_COOP_EN:
+          description:
+            short: Enable coordinated surface moment allocation
+            long: Opt-in SITL allocation. Aerodynamic surfaces receive a bounded share of the same moment demand as the rotors. Requires authorized forward/braking ownership and fresh measured-source airspeed. Manual surface injections are suppressed while this switch is enabled or surfaces are returning to neutral. Lift rotors remain active.
+          type: boolean
+          default: 0
+        DVT_COOP_W:
+          description:
+            short: Requested aerodynamic share of attitude moments
+            long: Share is ramped and limited by available surface authority. The rotor allocator receives the remaining moment after predicted servo response, not the unclipped requested share.
+          type: float
+          default: 0.15
+          min: 0
+          max: 1
+          decimal: 5
+        DVT_COOP_RATE:
+          description:
+            short: Surface moment-share ramp rate
+          type: float
+          default: 0.1
+          min: 0.01
+          max: 2
+          decimal: 5
+          unit: 1/s
+        DVT_AIR_ON:
+          description:
+            short: True airspeed enabling surface cooperation
+          type: float
+          default: 8.0
+          min: 2
+          max: 60
+          decimal: 5
+          unit: m/s
+        DVT_AIR_OFF:
+          description:
+            short: True airspeed disabling surface cooperation
+          type: float
+          default: 6.0
+          min: 0.5
+          max: 59
+          decimal: 5
+          unit: m/s
+        DVT_AIR_MAX:
+          description:
+            short: Maximum accepted measured true airspeed
+          type: float
+          default: 60.0
+          min: 10
+          max: 100
+          decimal: 5
+          unit: m/s
+        DVT_AIR_T:
+          description:
+            short: Maximum validated airspeed age
+          type: float
+          default: 0.5
+          min: 0.2
+          max: 2
+          decimal: 5
+          unit: s
+        DVT_RHO:
+          description:
+            short: Density used by cooperative aerodynamic model
+            long: Match the simulator aerodynamic plugin. This is a configurable model assumption, not an atmospheric measurement.
+          type: float
+          default: 1.2041
+          min: 0.1
+          max: 2
+          decimal: 5
+          unit: kg/m^3
+          reboot_required: true
+        DVT_WING_S:
+          description:
+            short: Aerodynamic reference area
+          type: float
+          default: 0.37161216
+          min: 0.01
+          max: 10
+          decimal: 5
+          unit: m^2
+          reboot_required: true
+        DVT_WING_B:
+          description:
+            short: Aerodynamic reference span
+          type: float
+          default: 2.5906207
+          min: 0.1
+          max: 20
+          decimal: 5
+          unit: m
+          reboot_required: true
+        DVT_WING_C:
+          description:
+            short: Aerodynamic reference chord
+          type: float
+          default: 0.1524
+          min: 0.01
+          max: 5
+          decimal: 5
+          unit: m
+          reboot_required: true
+        DVT_CP_X:
+          description:
+            short: Aero reference point relative to CG FRD X
+            long: Used for incremental r cross F control-surface moments. Initial model geometry estimate; update if CG or aerodynamic reference changes.
+          type: float
+          default: -0.117346114
+          min: -5
+          max: 5
+          decimal: 5
+          unit: m
+          reboot_required: true
+        DVT_CP_Y:
+          description:
+            short: Aero reference point relative to CG FRD Y
+            long: Used for incremental r cross F control-surface moments. Initial model geometry estimate; update if CG or aerodynamic reference changes.
+          type: float
+          default: 1.4552e-05
+          min: -5
+          max: 5
+          decimal: 5
+          unit: m
+          reboot_required: true
+        DVT_CP_Z:
+          description:
+            short: Aero reference point relative to CG FRD Z
+            long: Used for incremental r cross F control-surface moments. Initial model geometry estimate; update if CG or aerodynamic reference changes.
+          type: float
+          default: 0.00726404
+          min: -5
+          max: 5
+          decimal: 5
+          unit: m
+          reboot_required: true
+        DVT_PUSH_FMAX:
+          description:
+            short: Static rear-pusher force at command one
+            long: Model coefficient in T=FMAX*u^2; normalized command u represents shaft speed. Match motor constant and speed scaling in Gazebo.
+          type: float
+          default: 14.02
+          min: 0.1
+          max: 500
+          decimal: 5
+          unit: N
+          reboot_required: true
+        DVT_SPD_KP:
+          description:
+            short: Pusher ground-speed proportional gain
+            long: Normalized shaft-speed command per m/s speed error. This is ground-speed control, not an airspeed or energy controller.
+          type: float
+          default: 0.12
+          min: 0
+          max: 2
+          decimal: 5
+        DVT_SPD_FF:
+          description:
+            short: Pusher speed-governor bias
+          type: float
+          default: 0.2
+          min: 0
+          max: 1
+          decimal: 5
+        DVT_PUSH_UP:
+          description:
+            short: Pusher command increasing slew
+          type: float
+          default: 0.15
+          min: 0.01
+          max: 5
+          decimal: 5
+          unit: 1/s
+        DVT_PUSH_DN:
+          description:
+            short: Pusher command decreasing slew
+          type: float
+          default: 0.15
+          min: 0.01
+          max: 5
+          decimal: 5
+          unit: 1/s
+        DVT_PUSH_DYN:
+          description:
+            short: Use first-order pusher speed estimate
+            long: Default zero preserves static compensation. When enabled, estimated shaft speed follows commanded speed with DVT_PUSH_TUP and DVT_PUSH_TDN. This models spool dynamics without RPM feedback.
+          type: boolean
+          default: 0
+        DVT_PUSH_TUP:
+          description:
+            short: Pusher spin-up model time constant
+          type: float
+          default: 0.5
+          min: 0.01
+          max: 5
+          decimal: 5
+          unit: s
+          reboot_required: true
+        DVT_PUSH_TDN:
+          description:
+            short: Pusher spin-down model time constant
+          type: float
+          default: 0.25
+          min: 0.01
+          max: 5
+          decimal: 5
+          unit: s
+          reboot_required: true
+        DVT_S0_CD:
+          description:
+            short: Surface 0 CD derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -5.9e-05
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_CY:
+          description:
+            short: Surface 0 CY derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.000171
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_CL:
+          description:
+            short: Surface 0 CL derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -0.01194
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_CR:
+          description:
+            short: Surface 0 CR derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -0.003331
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_CP:
+          description:
+            short: Surface 0 CP derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.001498
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_CN:
+          description:
+            short: Surface 0 CN derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -5.7e-05
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S0_MIN:
+          description:
+            short: Surface 0 physical minimum deflection
+          type: float
+          default: -20.0
+          min: -45
+          max: 0
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S0_MAX:
+          description:
+            short: Surface 0 physical maximum deflection
+          type: float
+          default: 20.0
+          min: 0
+          max: 45
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S0_RATE:
+          description:
+            short: Surface 0 physical command slew
+          type: float
+          default: 60.0
+          min: 1
+          max: 500
+          decimal: 5
+          unit: deg/s
+          reboot_required: true
+        DVT_S0_TAU:
+          description:
+            short: Surface 0 response-model time constant
+            long: Provisional first-order servo model. Zero uses commanded deflection directly. Does not change Gazebo joint controller dynamics.
+          type: float
+          default: 0.05
+          min: 0
+          max: 2
+          decimal: 5
+          unit: s
+          reboot_required: true
+        DVT_S1_CD:
+          description:
+            short: Surface 1 CD derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -5.9e-05
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_CY:
+          description:
+            short: Surface 1 CY derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -0.000171
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_CL:
+          description:
+            short: Surface 1 CL derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -0.01194
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_CR:
+          description:
+            short: Surface 1 CR derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.003331
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_CP:
+          description:
+            short: Surface 1 CP derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.001498
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_CN:
+          description:
+            short: Surface 1 CN derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 5.7e-05
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S1_MIN:
+          description:
+            short: Surface 1 physical minimum deflection
+          type: float
+          default: -20.0
+          min: -45
+          max: 0
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S1_MAX:
+          description:
+            short: Surface 1 physical maximum deflection
+          type: float
+          default: 20.0
+          min: 0
+          max: 45
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S1_RATE:
+          description:
+            short: Surface 1 physical command slew
+          type: float
+          default: 60.0
+          min: 1
+          max: 500
+          decimal: 5
+          unit: deg/s
+          reboot_required: true
+        DVT_S1_TAU:
+          description:
+            short: Surface 1 response-model time constant
+            long: Provisional first-order servo model. Zero uses commanded deflection directly. Does not change Gazebo joint controller dynamics.
+          type: float
+          default: 0.05
+          min: 0
+          max: 2
+          decimal: 5
+          unit: s
+          reboot_required: true
+        DVT_S2_CD:
+          description:
+            short: Surface 2 CD derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_CY:
+          description:
+            short: Surface 2 CY derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_CL:
+          description:
+            short: Surface 2 CL derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_CR:
+          description:
+            short: Surface 2 CR derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_CP:
+          description:
+            short: Surface 2 CP derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.08
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_CN:
+          description:
+            short: Surface 2 CN derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.0125
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S2_MIN:
+          description:
+            short: Surface 2 physical minimum deflection
+          type: float
+          default: -20.0
+          min: -45
+          max: 0
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S2_MAX:
+          description:
+            short: Surface 2 physical maximum deflection
+          type: float
+          default: 20.0
+          min: 0
+          max: 45
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S2_RATE:
+          description:
+            short: Surface 2 physical command slew
+          type: float
+          default: 60.0
+          min: 1
+          max: 500
+          decimal: 5
+          unit: deg/s
+          reboot_required: true
+        DVT_S2_TAU:
+          description:
+            short: Surface 2 response-model time constant
+            long: Provisional first-order servo model. Zero uses commanded deflection directly. Does not change Gazebo joint controller dynamics.
+          type: float
+          default: 0.05
+          min: 0
+          max: 2
+          decimal: 5
+          unit: s
+          reboot_required: true
+        DVT_S3_CD:
+          description:
+            short: Surface 3 CD derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_CY:
+          description:
+            short: Surface 3 CY derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_CL:
+          description:
+            short: Surface 3 CL derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_CR:
+          description:
+            short: Surface 3 CR derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_CP:
+          description:
+            short: Surface 3 CP derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: 0.08
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_CN:
+          description:
+            short: Surface 3 CN derivative per degree
+            long: Surfaces 0/1 are left/right ailerons; 2/3 are left/right V-tail. CR/CP/CN are roll/pitch/yaw moment coefficients. Match Gazebo control derivatives including direction sign. Model changes require restart.
+          type: float
+          default: -0.0125
+          min: -2
+          max: 2
+          decimal: 5
+          reboot_required: true
+        DVT_S3_MIN:
+          description:
+            short: Surface 3 physical minimum deflection
+          type: float
+          default: -20.0
+          min: -45
+          max: 0
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S3_MAX:
+          description:
+            short: Surface 3 physical maximum deflection
+          type: float
+          default: 20.0
+          min: 0
+          max: 45
+          decimal: 5
+          unit: deg
+          reboot_required: true
+        DVT_S3_RATE:
+          description:
+            short: Surface 3 physical command slew
+          type: float
+          default: 60.0
+          min: 1
+          max: 500
+          decimal: 5
+          unit: deg/s
+          reboot_required: true
+        DVT_S3_TAU:
+          description:
+            short: Surface 3 response-model time constant
+            long: Provisional first-order servo model. Zero uses commanded deflection directly. Does not change Gazebo joint controller dynamics.
+          type: float
+          default: 0.05
+          min: 0
+          max: 2
+          decimal: 5
+          unit: s
+          reboot_required: true
         DVH_OMEGA_MAX:
             description:
                 short: VTOL maximum commanded shaft speed

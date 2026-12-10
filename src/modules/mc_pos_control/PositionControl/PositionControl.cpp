@@ -42,6 +42,7 @@
 #include <px4_platform_common/defines.h>
 #include <geo/geo.h>
 #include <lib/dual_vtol_hover/DualVtolHoverMath.hpp>
+#include <lib/dual_vtol_hover/DvtForwardTask.hpp>
 
 using namespace matrix;
 
@@ -288,6 +289,17 @@ void PositionControl::getLocalPositionSetpoint(vehicle_local_position_setpoint_s
 void PositionControl::getAttitudeSetpoint(vehicle_attitude_setpoint_s &attitude_setpoint) const
 {
 	if (_dual_vtol_hover) {
+		if (fabsf(_dual_vtol_pitch) > 0.f) {
+			const auto split = dvt::splitPitchedForce(_thr_sp(0), _thr_sp(1), _thr_sp(2), _yaw_sp, _dual_vtol_pitch);
+			const Quatf q_d{Eulerf(split.roll, _dual_vtol_pitch, _yaw_sp)};
+			q_d.copyTo(attitude_setpoint.q_d);
+			attitude_setpoint.thrust_body[0] = split.fx;
+			attitude_setpoint.thrust_body[1] = 0.f;
+			attitude_setpoint.thrust_body[2] = split.fz;
+			attitude_setpoint.yaw_sp_move_rate = _yawspeed_sp;
+			return;
+		}
+
 		// Dual-VTOL hover uses common-mode nacelle tilt for longitudinal translation.
 		// Keep fuselage pitch level so cyclic pitch remains dedicated to attitude
 		// stabilization. Lateral force is still generated with body roll because the

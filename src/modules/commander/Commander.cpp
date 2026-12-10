@@ -165,7 +165,8 @@ static int power_button_state_notification_cb(board_power_button_state_notificat
 #ifndef CONSTRAINED_FLASH
 static bool send_vehicle_command(const uint32_t cmd, const float param1 = NAN, const float param2 = NAN,
 				 const float param3 = NAN,  const float param4 = NAN, const double param5 = static_cast<double>(NAN),
-				 const double param6 = static_cast<double>(NAN), const float param7 = NAN)
+				 const double param6 = static_cast<double>(NAN), const float param7 = NAN,
+				 const bool from_external = false)
 {
 	vehicle_command_s vcmd{};
 	vcmd.command = cmd;
@@ -182,6 +183,7 @@ static bool send_vehicle_command(const uint32_t cmd, const float param1 = NAN, c
 	vcmd.target_system = vehicle_status_sub.get().system_id;
 	vcmd.source_component = vehicle_status_sub.get().component_id;
 	vcmd.target_component = vehicle_status_sub.get().component_id;
+	vcmd.from_external = from_external;
 
 	uORB::Publication<vehicle_command_s> vcmd_pub{ORB_ID(vehicle_command)};
 	vcmd.timestamp = hrt_absolute_time();
@@ -189,13 +191,18 @@ static bool send_vehicle_command(const uint32_t cmd, const float param1 = NAN, c
 }
 
 static bool wait_for_vehicle_command_reply(const uint32_t cmd,
-		uORB::SubscriptionData<vehicle_command_ack_s> &vehicle_command_ack_sub)
+		uORB::SubscriptionData<vehicle_command_ack_s> &vehicle_command_ack_sub,
+		uint8_t *result = nullptr, const hrt_abstime timeout = 100_ms)
 {
 	hrt_abstime start = hrt_absolute_time();
 
-	while (hrt_absolute_time() - start < 100_ms) {
+	while (hrt_absolute_time() - start < timeout) {
 		if (vehicle_command_ack_sub.update()) {
 			if (vehicle_command_ack_sub.get().command == cmd) {
+				if (result != nullptr) {
+					*result = vehicle_command_ack_sub.get().result;
+				}
+
 				return vehicle_command_ack_sub.get().result == vehicle_command_ack_s::VEHICLE_CMD_RESULT_ACCEPTED;
 			}
 		}
@@ -451,15 +458,54 @@ int Commander::custom_command(int argc, char *argv[])
 	}
 
 	if (!strcmp(argv[0], "transition")) {
-		uORB::Subscription vehicle_status_sub{ORB_ID(vehicle_status)};
-		vehicle_status_s vehicle_status{};
-		vehicle_status_sub.copy(&vehicle_status);
-		send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_VTOL_TRANSITION,
-				     (float)(vehicle_status.vehicle_type == vehicle_status_s::VEHICLE_TYPE_ROTARY_WING ?
-					     vtol_vehicle_status_s::VEHICLE_VTOL_STATE_FW :
-					     vtol_vehicle_status_s::VEHICLE_VTOL_STATE_MC), 0.0f);
+		int requested_state = -1;
 
-		return 0;
+		if (argc > 1) {
+			if (!strcmp(argv[1], "fw")) {
+				requested_state = vtol_vehicle_status_s::VEHICLE_VTOL_STATE_FW;
+
+			} else if (!strcmp(argv[1], "mc")) {
+				requested_state = vtol_vehicle_status_s::VEHICLE_VTOL_STATE_MC;
+
+			} else {
+				PX4_ERR("invalid transition direction, use [fw|mc]");
+				return 1;
+			}
+
+		} else {
+			uORB::SubscriptionData<vehicle_status_s> vehicle_status_sub{ORB_ID(vehicle_status)};
+			requested_state = vehicle_status_sub.get().vehicle_type == vehicle_status_s::VEHICLE_TYPE_ROTARY_WING ?
+					  vtol_vehicle_status_s::VEHICLE_VTOL_STATE_FW :
+					  vtol_vehicle_status_s::VEHICLE_VTOL_STATE_MC;
+		}
+
+		uORB::SubscriptionData<vehicle_command_ack_s> vehicle_command_ack_sub{ORB_ID(vehicle_command_ack)};
+		const char *direction = requested_state == vtol_vehicle_status_s::VEHICLE_VTOL_STATE_FW ? "fixed-wing" :
+					"multicopter";
+		uint8_t result = UINT8_MAX;
+
+		// Mark this console request external so vtol_att_control returns the real
+		// command result instead of leaving the shell with no feedback.
+		send_vehicle_command(vehicle_command_s::VEHICLE_CMD_DO_VTOL_TRANSITION,
+				     static_cast<float>(requested_state), 0.f, NAN, NAN, NAN, NAN, NAN, true);
+
+		if (wait_for_vehicle_command_reply(vehicle_command_s::VEHICLE_CMD_DO_VTOL_TRANSITION,
+						   vehicle_command_ack_sub, &result, 500_ms)) {
+			PX4_INFO("transition to %s accepted", direction);
+			return 0;
+		}
+
+		if (result == vehicle_command_ack_s::VEHICLE_CMD_RESULT_TEMPORARILY_REJECTED) {
+			PX4_WARN("transition to %s temporarily rejected: finish takeoff and reach a stable hover first", direction);
+
+		} else if (result == UINT8_MAX) {
+			PX4_ERR("transition to %s timed out waiting for VTOL control", direction);
+
+		} else {
+			PX4_ERR("transition to %s rejected (result %u)", direction, unsigned(result));
+		}
+
+		return 1;
 	}
 
 	if (!strcmp(argv[0], "mode")) {
@@ -3296,6 +3342,7 @@ The commander module contains the state machine for mode switching and failsafe 
 	PRINT_MODULE_USAGE_COMMAND("takeoff");
 	PRINT_MODULE_USAGE_COMMAND("land");
 	PRINT_MODULE_USAGE_COMMAND_DESCR("transition", "VTOL transition");
+	PRINT_MODULE_USAGE_ARG("fw|mc", "Direction (default: toggle current vehicle type)", true);
 	PRINT_MODULE_USAGE_COMMAND_DESCR("mode", "Change flight mode");
 	PRINT_MODULE_USAGE_ARG("manual|acro|offboard|stabilized|altctl|posctl|altitude_cruise|manual_parking|position:slow|auto:mission|auto:loiter|auto:course|auto:rtl|auto:takeoff|auto:land|auto:precland|ext1",
 			"Flight mode", false);

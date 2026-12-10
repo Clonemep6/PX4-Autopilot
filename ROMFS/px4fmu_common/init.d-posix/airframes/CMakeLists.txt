@@ -130,3 +130,6 @@ px4_add_romfs_files(
 
 # Experimental dual VTOL hover SITL airframe
 px4_add_romfs_files(4500_gz_my_vtol)
+
+# Experimental native dual VTOL SITL airframe
+px4_add_romfs_files(4501_gz_advanced_plane_dual_vtol)

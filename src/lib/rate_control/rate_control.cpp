@@ -77,6 +77,15 @@ Vector3f RateControl::update(const Vector3f &rate, const Vector3f &rate_sp, cons
 	// PID control with feed forward
 	Vector3f torque = _gain_p.emult(rate_error) + _rate_int - _gain_d.emult(angular_accel) + _gain_ff.emult(rate_sp);
 
+	// SITL diagnostic: stash pitch-axis terms of this update (no control change).
+	// i_term captures _rate_int(1) as used above, before updateIntegral() below.
+	_diag_rate_error_pitch = rate_error(1);
+	_diag_p_pitch = _gain_p(1) * rate_error(1);
+	_diag_i_used_pitch = _rate_int(1);
+	_diag_d_pitch = -_gain_d(1) * angular_accel(1);
+	_diag_ff_pitch = _gain_ff(1) * rate_sp(1);
+	_diag_accel_pitch = torque(1);
+
 	// update integral only if we are not landed
 	if (!landed) {
 		updateIntegral(rate_error, dt);

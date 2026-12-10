@@ -45,6 +45,7 @@
 #include <lib/mathlib/math/filter/AlphaFilter.hpp>
 #include <lib/mathlib/math/filter/NotchFilter.hpp>
 #include <lib/mathlib/math/WelfordMean.hpp>
+#include <lib/dual_vtol_hover/DvtForwardTask.hpp>
 #include <lib/perf/perf_counter.h>
 #include <lib/slew_rate/SlewRateYaw.hpp>
 #include <lib/systemlib/mavlink_log.h>
@@ -67,6 +68,8 @@
 #include <uORB/topics/vehicle_land_detected.h>
 #include <uORB/topics/vehicle_local_position.h>
 #include <uORB/topics/vehicle_local_position_setpoint.h>
+#include <uORB/topics/vehicle_status.h>
+#include <uORB/topics/dvt_transition_status.h>
 
 using namespace time_literals;
 
@@ -94,6 +97,9 @@ private:
 	friend class MulticopterPositionControlTestPeer;
 
 	void Run() override;
+	void updateDvtForwardTask(const vehicle_local_position_s &position, const PositionControlStates &states,
+				  float dt, bool controller_active, bool flying, float velocity_limit);
+	void publishDvtTransitionStatus(uint64_t timestamp_sample);
 
 	TakeoffHandling _takeoff; /**< state machine and ramp to bring the vehicle off the ground without jumps */
 
@@ -112,6 +118,8 @@ private:
 	uORB::Subscription _vehicle_constraints_sub{ORB_ID(vehicle_constraints)};
 	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
+	uORB::Subscription _dvt_vehicle_status_sub{ORB_ID(vehicle_status)};
+	uORB::Publication<dvt_transition_status_s> _dvt_transition_status_pub{ORB_ID(dvt_transition_status)};
 
 	hrt_abstime _time_stamp_last_loop{0};		/**< time stamp of last loop iteration */
 	hrt_abstime _time_position_control_enabled{0};
@@ -122,13 +130,13 @@ private:
 	float _vel_limit_down{NAN};
 	hrt_abstime _time_vel_limit_reset{0};
 
-	// SITL-only forward velocity setpoint commissioning. Does not command the pusher.
-	bool _dvt_velocity_active{false};
-	float _dvt_heading{0.f};
-	float _dvt_altitude{0.f};
-	float _dvt_speed{0.f};
+	// One owner of the opt-in SITL forward trajectory and pusher authorization.
+	dvt::ForwardTask _dvt_forward_task{};
+	vehicle_status_s _dvt_vehicle_status{};
+	dvt_transition_status_s _dvt_last_status{};
 	trajectory_setpoint_s _setpoint{PositionControl::empty_trajectory_setpoint};
 	trajectory_setpoint_s _last_valid_setpoint{PositionControl::empty_trajectory_setpoint};
+	bool _last_valid_setpoint_dvt{false};
 	vehicle_control_mode_s _vehicle_control_mode{};
 
 	vehicle_constraints_s _vehicle_constraints {
@@ -148,7 +156,20 @@ private:
 
 	DEFINE_PARAMETERS(
 		(ParamInt<px4::params::DVH_EN>) _param_dvh_en,
+		(ParamInt<px4::params::DVH_RUN>) _param_dvh_run,
+		(ParamInt<px4::params::DVT_EN>) _param_dvt_en,
 		(ParamInt<px4::params::DVT_VEL_EN>) _param_dvt_vel_en,
+		(ParamFloat<px4::params::DVT_VEL_MAX>) _param_dvt_vel_max,
+		(ParamFloat<px4::params::DVT_ACC_MAX>) _param_dvt_acc_max,
+		(ParamFloat<px4::params::DVT_DEC_MAX>) _param_dvt_dec_max,
+		(ParamFloat<px4::params::DVT_HOV_ALT>) _param_dvt_hov_alt,
+		(ParamFloat<px4::params::DVT_HOV_VZ>) _param_dvt_hov_vz,
+		(ParamFloat<px4::params::DVT_HOV_T>) _param_dvt_hov_t,
+		(ParamFloat<px4::params::DVT_HOV_VXY>) _param_dvt_hov_vxy,
+		(ParamFloat<px4::params::DVT_HOV_ZERR>) _param_dvt_hov_zerr,
+		(ParamFloat<px4::params::DVT_LAND_T>) _param_dvt_land_t,
+		(ParamFloat<px4::params::DVT_PITCH_SP>) _param_dvt_pitch_sp,
+		(ParamFloat<px4::params::DVT_PIT_RATE>) _param_dvt_pit_rate,
 		(ParamInt<px4::params::DVT_FWD_REQ>) _param_dvt_fwd_req,
 		(ParamFloat<px4::params::DVH_POS_TILT>) _param_dvh_pos_tilt,
 		(ParamInt<px4::params::CA_AIRFRAME>) _param_dvh_ca_airframe,
