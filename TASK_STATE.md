@@ -1959,3 +1959,50 @@ captures publish.
   gain is warranted; remaining authority fixes were the earlier plant
   trim / IMAX / PSP_OFF changes. No code change in this run; docs
   checkpoint only. Gates and quad-chute protections untouched throughout.
+
+## 2026-12-10 back-transition pitch fix — 6 test runs (bb1 partial + bb2..bb6)
+
+- Issue (user log 05_07_17.ulg, 30 m FW): back-transition balloons +3.4 m
+  (GT) then returns; 8.2 m GT peak-to-trough including the post-recovery MC
+  altitude settle. Yaw "wandering" is loiter-turn exit: heading slews ~23 deg
+  in 3 s while roll dumps 20->0 deg; yaw error ~0.0 deg throughout.
+- Fix 1 (e3cabdf9): blend pitch from captured FW trim to MC pitch over
+  VT_B_TRANS_RAMP (mirrors existing roll blend), dual-VTOL only.
+- Fix 2 (be110d52): FW_PR_I 0.25 -> 0.5 (pitch integrator unwind speed).
+- Fix 3 (48399193): altitude-feedback pitch term in TRANSITION_TO_MC reusing
+  front-transition gains (DVT_TR_Z_P/V_P/P_LIM), entry-z captured/reset with
+  the pitch capture, faded by airspeed above VT_ARSP_BLEND.
+- Run bb1 (blend only): host suspended mid-back-transition, gz wedged
+  (sim time frozen, EINTR publish spin); salvaged partial log 14_00_48:
+  balloon 3.91 m EKF at dt5, tails unsaturated early. Incomplete run.
+- Run bb2 (blend+I=0.5): balloon 3.08 EKF / 3.12 GT, sat 37%, clean landing.
+- Run bb3 (+altitude term): balloon 2.34 / 2.08, sat 37%, clean landing.
+  (One harness-invalid attempt before bb3: hover_ready flickered true
+  mid-takeoff, commander rejected transition; fixed boot script to require
+  nav_state=4 + hover_ready x3.)
+- Run bb4: balloon 2.88 / 2.46, sat 40%. EKF height reset at touchdown
+  (z jump -0.16->-2.88, GT confirms stationary on ground); detector took
+  ~45 s PX4 to fire, then normal disarm.
+- Run bb5 (15 m): balloon 2.69 / 2.45, sat 41%. Landing detector DEADLOCK:
+  thrust held ~0.30-0.37 (hover) on ground vs 0.235 low-throttle threshold
+  after EKF reset moved the setpoint; resolved live by raising
+  MPC_LAND_SPEED/CRWL to 2.0 (thrust wound below threshold) then restoring
+  LNDMC_Z_VEL_MAX=0.35 (in_descend gate). Normal disarm followed.
+- Run bb6 (15 m): balloon 1.75 / 1.85, sat 37%, clean landing/disarm.
+- All complete runs: fwd transition 11.0-11.2 s, z band +/-0.3 m, pitch err
+  max <=2.6 deg, FW sat 0%, yaw err max 0.1 deg, no quad/failsafe/adverse
+  messages, landed->disarm +2.0 s once detector fires.
+- Residual flagged issues:
+  1. Landing detector touchdown->landed delay 17-80 s PX4, boot-dependent
+     (EKF height reset/drift at touchdown +/-2-3 m; no rangefinder). bb5
+     deadlocked until live workaround. Landed->disarm itself is +2.0 s.
+  2. Back-transition surface saturation 37-41% (late deceleration phase,
+     tails pinned -25 deg braking pitch; model flag, controlled flight).
+  3. Balloon reduced (3.4-3.9 m -> 1.8-2.9 m) but not eliminated: pitch lag
+     dt0-3 + pusher hold for spool gate still lifts ~2.5 m. Further gain
+     would need stronger back-altitude gains or earlier pusher release
+     (gate-sensitive; not done).
+  4. Heading slew +36..56 deg during back-transition window is loiter-turn
+     exit (yaw error max 0.1 deg) — expected, not instability.
+  5. Infra: host suspension wedged gz mid-run (bb1); monitor now has a
+     frozen-sim guard (GT timestamp unchanged x3 -> abort run).

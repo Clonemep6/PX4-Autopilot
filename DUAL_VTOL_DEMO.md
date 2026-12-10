@@ -70,6 +70,24 @@ profile with no live changes. `surface_saturated` was ~28 % during the
 back-transition deceleration in both runs (model-reported tail saturation
 while braking; it does not block back-transition).
 
+
+### Back-transition fix verification (2026-12-10, runs bb1–bb6)
+
+The back-transition originally stepped pitch command from FW trim (~7°) to
+the MC value (0°) at wing-borne speed while the pusher was held for the
+lift-rotor spool gate, ballooning 3.4 m before the tails saturated forcing
+pitch down (user log `05_07_17.ulg`). Fixes, in order: pitch blend from
+captured FW trim over `VT_B_TRANS_RAMP` (mirroring roll), `FW_PR_I` 0.25→0.5,
+and an altitude-feedback pitch term in `TRANSITION_TO_MC` reusing the
+front-transition gains, faded out with airspeed. Balloon (EKF, rel.
+pre-transition altitude): 3.4–3.9 m before → 3.08 m (blend+I) → 2.34/2.88 m
+(5 m) and 2.69/1.75 m (15 m) with the full fix. Yaw error stayed ≤0.1° in all
+runs (heading slew during the window is loiter-turn exit). Residuals flagged:
+late-phase tail saturation 37–41% during deceleration, and landing-detector
+delays of 17–80 s (PX4) after touchdown on some boots (EKF height reset at
+touchdown; one boot deadlocked until a live crawl-speed workaround). See
+`TASK_STATE.md` for per-run details.
+
 Evaluation against Gazebo ground truth (`vehicle_local_position_groundtruth`,
 logged for evaluation only — see §4): EKF z error vs ground truth was
 −0.43 m (forward) / −0.63 m (FW) in run 1 and +0.05 m / −0.15 m in run 2
