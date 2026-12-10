@@ -104,7 +104,11 @@ param set-default VT_QC_T_ALT_LOSS 1
 # values were previously only present in the SITL rootfs bson. FW_PR_D=0.05
 # is the retained baseline; do not tune it away to hide saturation.
 param set FW_PR_FF 0.4
-param set FW_PR_I 0.25
+# 0.5 (was 0.25): during back-transition the pitch integrator must unwind
+# from FW trim to the MC trim; at 0.25 measured pitch lagged the blended
+# setpoint by ~5 s and the wing ballooned 3.9 m before pitch converged
+# (log 14_00_48 partial run). 0.5 halves that convergence time.
+param set FW_PR_I 0.5
 param set FW_PR_P 0.085
 param set FW_PR_D 0.05
 # Pitch integrator limit in pre-airspeed-scaling accel units. At 30 m/s the
