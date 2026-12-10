@@ -135,6 +135,7 @@ void Standard::update_vtol_state() {
     }
     if (_vtol_mode != vtol_mode::TRANSITION_TO_MC) {
       _dual_backtransition_ready_ts = 0;
+      _backtransition_pitch_valid = false;
     }
     if (_vtol_mode == vtol_mode::MC_MODE) {
       for (int i = 0; i < 2; ++i) {
@@ -431,6 +432,26 @@ void Standard::update_transition_state() {
     if (_v_control_mode->flag_control_climb_rate_enabled) {
       // control backtransition deceleration using pitch.
       pitch_body = Eulerf(Quatf(_mc_virtual_att_sp->q_d)).theta();
+
+      if (_attc->isDualVtol()) {
+        // Blend pitch from the FW trim pitch captured at back-transition
+        // entry to the MC pitch over the ramp, mirroring the roll blend
+        // below. Taking the MC pitch outright steps the setpoint from FW
+        // trim (~7 deg) to ~0 deg at wing-borne speed while the pusher is
+        // held for the lift-rotor spool gate; the wing keeps lifting on
+        // the old pitch, ballooning several metres before the tails
+        // saturate forcing the pitch down (log 05_07_17).
+        const float pitch_body_fw = Eulerf(Quatf(_fw_virtual_att_sp->q_d)).theta();
+
+        if (!_backtransition_pitch_valid && PX4_ISFINITE(pitch_body_fw)) {
+          _backtransition_pitch = pitch_body_fw;
+          _backtransition_pitch_valid = true;
+        }
+
+        if (_backtransition_pitch_valid) {
+          pitch_body = mc_weight * pitch_body + (1.0f - mc_weight) * _backtransition_pitch;
+        }
+      }
 
       // blend roll setpoint between FW and MC
       const float roll_body_fw = Eulerf(Quatf(_fw_virtual_att_sp->q_d)).phi();
