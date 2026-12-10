@@ -136,6 +136,7 @@ void Standard::update_vtol_state() {
     if (_vtol_mode != vtol_mode::TRANSITION_TO_MC) {
       _dual_backtransition_ready_ts = 0;
       _backtransition_pitch_valid = false;
+      _backtransition_z_valid = false;
     }
     if (_vtol_mode == vtol_mode::MC_MODE) {
       for (int i = 0; i < 2; ++i) {
@@ -450,6 +451,39 @@ void Standard::update_transition_state() {
 
         if (_backtransition_pitch_valid) {
           pitch_body = mc_weight * pitch_body + (1.0f - mc_weight) * _backtransition_pitch;
+        }
+
+        // Altitude feedback on the back-transition pitch command, using the
+        // same gains/signs as the front-transition loop. While the pusher is
+        // held and the wing is still lifting, MC thrust authority is still
+        // ramping in, so pitch is the only fast vertical actuator: without
+        // this term the aircraft balloons ~3-4 m on the old FW pitch before
+        // the rate-loop integrator unwinds (logs 05_07_17, 14_00_48).
+        // Faded out with airspeed so MC thrust owns altitude again once
+        // wing-borne flight ends. z/vz are the same EKF signals the
+        // front-transition loop and handover gate already use.
+        const bool fresh_position = _local_pos->timestamp > 0 &&
+            now >= _local_pos->timestamp && now - _local_pos->timestamp < 300_ms;
+        const float airspeed = _attc->get_calibrated_airspeed();
+
+        if (!_backtransition_z_valid && fresh_position && _local_pos->z_valid &&
+            PX4_ISFINITE(_local_pos->z)) {
+          _backtransition_z_start = _local_pos->z;
+          _backtransition_z_valid = true;
+        }
+
+        if (_backtransition_z_valid && fresh_position && _local_pos->z_valid &&
+            _local_pos->v_z_valid && PX4_ISFINITE(airspeed)) {
+          const float z_error_back = _local_pos->z - _backtransition_z_start;
+          const float vz_command_back = -_param_dvt_tr_z_p.get() * z_error_back;
+          float correction_back = _param_dvt_tr_v_p.get() *
+              (_local_pos->vz - vz_command_back);
+          correction_back = math::constrain(correction_back,
+                                            -math::radians(_param_dvt_tr_p_lim.get()),
+                                            math::radians(_param_dvt_tr_p_lim.get()));
+          const float wing_fade = math::constrain(
+              (airspeed - getBlendAirspeed()) / 12.f, 0.f, 1.f);
+          pitch_body += correction_back * wing_fade;
         }
       }
 

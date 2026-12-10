@@ -94,6 +94,8 @@ private:
   hrt_abstime _dual_pitch_last_update{};
   float _backtransition_pitch{0.f};
   bool _backtransition_pitch_valid{false};
+  float _backtransition_z_start{0.f};
+  bool _backtransition_z_valid{false};
   hrt_abstime _dual_backtransition_ready_ts{};
 
   bool dualWingSupportReady();
