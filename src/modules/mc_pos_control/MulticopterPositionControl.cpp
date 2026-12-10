@@ -508,6 +508,33 @@ void MulticopterPositionControl::Run()
 			const bool flying                    = (_takeoff.getTakeoffState() >= TakeoffState::flight);
 			const bool flying_but_ground_contact = (flying && _vehicle_land_detected.ground_contact);
 
+			// Landing-detector deadlock breaker. An EKF height reset at touchdown
+			// can leave the LAND setpoint in the pre-reset frame, so this
+			// controller holds hover thrust against the ground while the land
+			// detector waits for low thrust before declaring ground contact -
+			// neither side can move first (observed delays of 17-80 s, one full
+			// deadlock). If a descent is demanded but vertical and horizontal
+			// speed have stayed ~zero for 2 s while flying, the vehicle is on
+			// the ground regardless of the height estimate: take the same idle
+			// path as ground contact below so the detector can prove landed.
+			// Detector logic itself is unchanged.
+			const bool descent_demanded = PX4_ISFINITE(_setpoint.velocity[2]) && (_setpoint.velocity[2] > 0.1f);
+			const bool land_stuck_suspected = flying && descent_demanded
+							  && vehicle_local_position.v_z_valid && vehicle_local_position.v_xy_valid
+							  && fabsf(vehicle_local_position.vz) < 0.1f
+							  && (vehicle_local_position.vx * vehicle_local_position.vx
+							      + vehicle_local_position.vy * vehicle_local_position.vy) < 0.25f
+							  && !_vehicle_land_detected.landed;
+
+			if (land_stuck_suspected) {
+				_land_stuck_time += dt;
+
+			} else {
+				_land_stuck_time = 0.f;
+			}
+
+			const bool stuck_on_ground = (_land_stuck_time > 2.f);
+
 			// Same condition as the [0, 0, 100] idle setpoint below: coupled, it points body_z down
 			// and limitTilt commands full tilt
 			_control.decoupleHorizontalAndVecticalAcceleration(_param_mpc_acc_decouple.get() || not_taken_off || flying_but_ground_contact);
@@ -521,7 +548,7 @@ void MulticopterPositionControl::Run()
 				_setpoint.acceleration[2] = NAN;
 			}
 
-			if (not_taken_off || flying_but_ground_contact) {
+			if (not_taken_off || flying_but_ground_contact || stuck_on_ground) {
 				// we are not flying yet and need to avoid any corrections
 				_setpoint = PositionControl::empty_trajectory_setpoint;
 				_setpoint.timestamp = vehicle_local_position.timestamp_sample;
