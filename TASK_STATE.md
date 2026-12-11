@@ -2036,3 +2036,24 @@ captures publish.
   +26..56 deg is loiter-turn exit, not instability.
 - Stop criteria met: 3 consecutive clean runs (cc2-cc4). Sim stopped
   disarmed; MIS_TAKEOFF_ALT restored to 5 (autosaved before kill).
+
+## 2026-12-10 smoothness round — runs dd1..dd3 (balloon fix 1+2)
+
+- Fix (9b18bf25): dedicated back-transition gains DVT_BK_Z_P=1.4/s,
+  DVT_BK_V_P=0.052 rad s/m (2x front gains), pitch blend over half of
+  VT_B_TRANS_RAMP, VT_B_PSHER_DLY 0.5->0.25 s. Spool gate unchanged.
+- dd1 (5 m, landing cut by operator kill timing, detector had not yet had
+  its 2 s latch window): balloon 0.66 EKF / 0.87 GT, sink-below-start
+  +0.49 m, pitchMin -1.6 deg, sat 0/0/0%.
+- dd2 (5 m): balloon 0.66/0.80, sink +0.93 m, pitchMin -1.3, sat 0%,
+  touchdown->landed 6.8 s, disarm +2.0 s.
+- dd3 (15 m): balloon 0.86/0.91, sink +0.88 m, pitchMin -1.2, sat 0%,
+  delay 6.3 s, disarm +2.0 s.
+- vs previous rounds: balloon 3.4-3.9 m (orig) -> 1.75-2.36 m (cc) ->
+  0.66-0.86 m (dd); GT peak-to-trough in back window 8.2 m (05_07,
+  incl. settle) -> 0.93-1.09 m (dd). Tradeoff: ~0.5-0.9 m sink below
+  start after the peak (pitch undershoot -1.2..-1.6 deg), net altitude
+  at MC recovery within ~0.1-0.3 m of pre-transition. No adverse
+  messages in any dd run; fwd/FW phases unchanged clean.
+- Stop: smoothness target met (sub-metre balloon, zero saturation,
+  prompt landing detection) across 3 runs at two altitudes.

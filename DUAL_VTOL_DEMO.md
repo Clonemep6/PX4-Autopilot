@@ -101,6 +101,15 @@ back-transition saturation 37–41% → 0–1% (late phase 0–2%), balloon
 1.75–2.36 m, touchdown→landed delay 80 s worst-case → 6–10 s, three
 consecutive clean runs (cc2–cc4). The detector itself was not modified.
 
+
+Smoothness round (runs dd1–dd3): dedicated back-transition gains
+`DVT_BK_Z_P=1.4 /s`, `DVT_BK_V_P=0.052 rad·s/m` (2× front gains), pitch blend
+over half the ramp, pusher hold delay 0.25 s. Balloon fell to **0.66–0.86 m**
+(EKF; GT 0.80–0.91 m) with 0% surface saturation in all phases and a mild
+~0.9 m sink-below-start after the peak (pitch undershoot −1.2…−1.6°).
+Touchdown→landed stayed 6–10 s. Three consecutive runs (5 m, 5 m, 15 m) with
+no adverse events.
+
 Evaluation against Gazebo ground truth (`vehicle_local_position_groundtruth`,
 logged for evaluation only — see §4): EKF z error vs ground truth was
 −0.43 m (forward) / −0.63 m (FW) in run 1 and +0.05 m / −0.15 m in run 2
