@@ -98,11 +98,17 @@ param set VT_B_TRANS_DUR 10
 # invalid), so the position controller holds ~0.16 thrust on the ground.
 # With the defaults the detector's low-throttle threshold drops to 0.14
 # once its in-descend latch clears and landed never fires (disarm denied).
-# A 0.5 m/s crawl (MPC_LAND_CRWL) keeps the descent command above
-# 1.1*LNDMC_Z_VEL_MAX (0.39) through touchdown, keeping the 60%-of-hover
-# low-throttle threshold (0.235) active until ground contact, after which
-# the controller idles thrust and landed/disarm follow normally.
-param set MPC_LAND_SPEED 1.0
+# A 0.5 m/s final approach (MPC_LAND_SPEED, the low end of the
+# ALT2..ALT1 descent taper; MPC_LAND_CRWL same value for rangefinder
+# airframes) keeps the descent command above 1.1*LNDMC_Z_VEL_MAX (0.39)
+# through touchdown, keeping the 60%-of-hover low-throttle threshold
+# (0.235) active until ground contact, after which the controller idles
+# thrust and landed/disarm follow normally. Descent above ALT1 is
+# capped by MPC_Z_VEL_MAX_DN (1.5 m/s) and tapers to LAND_SPEED between
+# ALT1 (10 m) and ALT2 (3 m).
+param set MPC_LAND_SPEED 0.5
+param set MPC_LAND_ALT1 10
+param set MPC_LAND_ALT2 3
 param set MPC_LAND_CRWL 0.5
 param set LNDMC_Z_VEL_MAX 0.35
 param set-default VT_FW_MIN_ALT 1
@@ -178,6 +184,10 @@ param set-default NAV_DLL_ACT 2
 # force a long FW climb loiter and descent circle at demo altitudes
 # (5-15 m). Pin values matched to the demo profile; RTL still returns,
 # back-transitions, and lands through the full navigator sequence.
+# Fixed destination yaw in RTL (WV_EN=0 overrides rc.vtol_defaults=1):
+# with weathervane yaw the MC return chases heading-along-trajectory,
+# which swung ~100 deg during an 8 m/s-class return on this airframe.
+param set WV_EN 0
 param set-default RTL_RETURN_ALT 20
 param set-default RTL_DESCEND_ALT 15
 param set-default RTL_LOITER_RAD 50
@@ -286,16 +296,25 @@ param set-default MPC_THR_MIN 0.05
 param set-default MPC_THR_MAX 0.75
 param set-default MPC_TILTMAX_AIR 20
 param set-default MPC_TILTMAX_LND 5
-param set-default MPC_XY_CRUISE 3
-param set-default MPC_XY_VEL_MAX 3
+param set MPC_XY_CRUISE 8
+param set MPC_XY_VEL_MAX 10
 param set-default MPC_VEL_MANUAL 3
 param set-default MPC_ACC_HOR 2
 param set-default MPC_ACC_HOR_MAX 2
-param set-default MPC_Z_VEL_MAX_UP 0.5
-param set-default MPC_Z_VEL_MAX_DN 0.5
+# Vertical speed profile: ascent capped at 2.0 m/s (position-loop taper
+# takes over near the target altitude), descent capped at 1.5 m/s with
+# the landing taper ending at MPC_LAND_SPEED=0.5 (see landing section).
+param set MPC_Z_VEL_MAX_UP 2.0
+param set MPC_Z_VEL_MAX_DN 1.5
+# Autonomous-mode vertical speeds (trajectory-generator caps). These
+# were persisted at 0.5/0.5 in existing param storage, which flattened
+# the landing descent to MPC_LAND_SPEED at all altitudes; pin them so
+# the 1.5 -> 0.5 landing taper and 2.0 m/s AUTO ascent actually apply.
+param set MPC_Z_V_AUTO_UP 2.0
+param set MPC_Z_V_AUTO_DN 1.5
 param set-default MPC_ACC_UP_MAX 2
 param set-default MPC_ACC_DOWN_MAX 2
-param set-default MPC_TKO_SPEED 1
+param set MPC_TKO_SPEED 2.0
 param set-default MPC_LAND_SPEED 0.6
 param set-default MPC_MAN_Y_MAX 15
 param set-default MPC_YAWRAUTO_MAX 15
@@ -317,17 +336,12 @@ param set-default DVH_CY_P -0.086
 param set-default DVH_CY_RATE 6.5
 param set-default DVH_TILT_RATE 1
 param set DVH_TILT_MAX 20
-param set-default DVH_POS_TILT 8
+# Caps both the position-controller tilt (dual-vtol hover branch) and
+# the AUTO trajectory acceleration envelope (g*tan(14 deg)=2.44 m/s^2).
+param set DVH_POS_TILT 14
 param set-default EKF2_HGT_REF 0
 param set-default EKF2_BARO_CTRL 1
 param set-default EKF2_BARO_NOISE 0.3
-
-# Make simulated airspeed available during airframe startup. The guard keeps
-# this local start idempotent if the selector is already running.
-if ! airspeed_selector status
-then
-	airspeed_selector start
-fi
 
 # ---- Position-hold tuning (model-based starting point, not flight-validated) ----
 # PX4 already runs the cascade you want:
@@ -356,11 +370,15 @@ param set-default MPC_Z_P 0.6
 param set-default MPC_Z_VEL_P_ACC 2.0
 param set-default MPC_Z_VEL_I_ACC 0.6
 param set-default HTE_THR_RANGE 0.03
-param set-default MPC_XY_CRUISE 1.0
-param set-default MPC_XY_VEL_MAX 1.5
-param set MPC_ACC_HOR 0.4
-param set MPC_ACC_HOR_MAX 0.4
-param set-default MPC_JERK_AUTO 0.3
+# Horizontal speed profile: cruise 8 m/s (VEL_MAX 10). Acceleration is
+# limited by the trajectory generator to min(MPC_ACC_HOR, g*tan(
+# DVH_POS_TILT)) and by MPC_JERK_AUTO; gains stay detuned per the
+# position-hold note above (roll loop ~1 rad/s on this plant).
+param set MPC_XY_CRUISE 8
+param set MPC_XY_VEL_MAX 10
+param set MPC_ACC_HOR 2.0
+param set MPC_ACC_HOR_MAX 2.0
+param set MPC_JERK_AUTO 1.2
 param set-default NAV_ACC_RAD 2.0
 param set-default MC_PR_INT_LIM 0.03
 
