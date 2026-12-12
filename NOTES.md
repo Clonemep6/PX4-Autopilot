@@ -25,3 +25,22 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   sequence: state 4 at dt 11.3 s, 22.3 s FW segment, MC recovery, landing
   with normal disarm at 121.83 s. No code change required; this docs
   commit records the audit and baseline-vs-new comparison.
+
+## RTL-from-FW stall fix (2026-12-11)
+
+- `8bfc29a0af` fix(airframe-4501): correct stall/min airspeed and TECS
+  climb limits. FW_AIRSPD_STALL 7→14, FW_AIRSPD_MIN 12→15,
+  FW_T_CLMB_R_SP 5→1.5, FW_T_CLMB_MAX 6→2, FW_P_LIM_MAX 32→20, RTL
+  demo geometry pinned (20/15/50), DVT_BK_Z_P/V_P +25% (1.75/0.065).
+  Root cause: RTL CLIMBING loiter-to-alt at default 60 m demanded
+  5–6 m/s climb; TECS pitched to 28°, airspeed bled 19.9→10.3 m/s
+  through the plant's real 14 m/s stall (underspeed protection was
+  thresholded near 11 m/s from the generic-default stall param) and
+  the aircraft dived/quad-chuted (run rtl2, 22_17_53.ulg).
+- Verified rtl3 at full defaults 60/30/80: climb IAS ≥19.8 m/s,
+  pitch_sp ≤11.2°, full sequence to normal disarm; demo regression
+  runs clean (back-transition balloon +1.11 m after BK retune).
+- Not pushed (per standing instructions). The same airframe file
+  still carries uncommitted user hunks (DVT_EN/VEL_EN boot defaults,
+  airspeed_selector removal) plus rcS/px4-rc.mavlink edits — left
+  untouched for the user to commit separately.

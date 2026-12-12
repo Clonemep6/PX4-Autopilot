@@ -2057,3 +2057,96 @@ captures publish.
   messages in any dd run; fwd/FW phases unchanged clean.
 - Stop: smoothness target met (sub-metre balloon, zero saturation,
   prompt landing detection) across 3 runs at two altitudes.
+
+## RTL-from-FW investigation (2026-12-11)
+
+- Repro #1 (`21_27_58.ulg`, takeoff 15 m, RTL_RETURN_ALT=20 /
+  RTL_DESCEND_ALT=15 / RTL_LOITER_RAD=50, `commander mode auto:rtl`
+  from FW loiter ~230 m out): sequence CLIMBING skipped (alt≥rtl_alt
+  after cone calc? started MOVE_TO_LOITER) → MOVE_TO_LOITER (46 samples)
+  → LOITER_DOWN/HOLD/MOVE_TO_LAND completed within one 5 s wall sample
+  (altitude diff 5 m ≈ acceptance radius; MOVE_TO_LAND acceptance
+  v²/(2·VT_B_DEC_MSS)=100 m at 20 m/s triggered instantly) →
+  TRANSITION_TO_MC at 89 m from home, 20 m alt → MC at t=161 s →
+  MOVE_TO_LAND_HOVER → LAND → touchdown → normal disarm. No FW failure.
+- Anomaly A (matches user "glitching"): at RTL engagement (sim
+  t≈147 s) FW guidance performed a violent roll reversal
+  (+20° → −22° → +19° → 0 over ~5 s) to intercept the land-approach
+  loiter; the back-transition triggered at t=149.8 s mid-reversal
+  (roll −18.5°). Recovered cleanly here (pitch ≤4.8°, alt held ~20 m),
+  but entry bank at trigger is uncontrolled: with default 80 m loiter
+  radius the acceptance radius (100 m) exceeds the loiter radius, so
+  transition can trigger instantly at LOITER_HOLD exit, in a ~27° bank.
+- Anomaly B: MC return yaw wander. trajectory yaw = NaN (WV_EN=1 from
+  `rc.vtol_defaults`); FlightTaskAuto generates heading-along-trajectory
+  / holds previous. Vehicle yaw oscillated ±30° (period ~10 s) during
+  slow return after a test-only MPC_XY_CRUISE bump 1→3; velocity
+  setpoint course was steady (~113°), so wander is yaw-loop/allocator
+  coupling under tilt, aggravated at higher cruise. Needs defaults-run
+  data at cruise 1.0.
+- Demo airframe pins MPC_XY_CRUISE=1.0, MPC_XY_VEL_MAX=1.5,
+  MPC_XY_P=0.12, MPC_ACC_HOR_MAX=0.4 (gentle hover tuning): MC return
+  from 70 m takes ~100 s sim. By design, but makes RTL test sessions
+  very long in slow SITL.
+- `commander rtl` is not a subcommand; correct CLI is
+  `commander mode auto:rtl`. boot_run.sh also needs NAV_DLL_ACT=0 for
+  headless arming (airframe sets NAV_DLL_ACT=2 requiring GCS link).
+- Next: repro #2 at full defaults (60/30/80), FW dwell 3, no cruise
+  bump; then fix (candidate: gate RTL back-transition trigger on
+  established inbound/level flight + pin demo RTL alts in airframe).
+
+### RTL repro #2 (22_17_53.ulg) — CRASH reproduced at defaults
+
+- Takeoff 15 m, FW dwell 3 samples (~1.3 s sim), RTL at defaults
+  (60/30/80). Activation state CLIMBING (alt 15 < rtl_alt 60):
+  loiter-to-alt item correct (547.95 m AMSL, r=80 m at vehicle pos).
+- TECS demanded 5→6 m/s climb: pitch_sp 18→28°, throttle saturated
+  0.90 (FW_THR_MAX). Airspeed decayed 19.9→17.1→10.3 m/s within ~6 s
+  (t=95→101.6); underspeed_ratio stayed 0 until t=103.2 (already
+  departed, pitch_sp flip to −14.7°), dive at 11 m/s, quad-chute at
+  t=105.1, FW failure. This matches the user report: yaw/roll
+  departure in the climb, RTL never completes.
+- Root causes (all airframe 4501 parameter mismatches, PX4 tree):
+  1. FW_AIRSPD_STALL=7 (generic default, unset) vs plant stall 14.0 m/s
+     (CLa 5.7/rad, alpha_stall 12° → CLmax 1.19; CLreq 0.587 @20 m/s).
+     Underspeed protection start = (tas_stall+2·tas_min)/3 ≈ 10.9 m/s
+     with MIN=12 — below the ~14.7 m/s turning departure speed.
+  2. FW_T_CLMB_R_SP=5 / FW_T_CLMB_MAX=6 m/s vs sustainable ~1.2 m/s
+     (pusher Tmax 14 N, level drag ~8 N at 20 m/s; excess power
+     (11.2−8)·20/52.5 ≈ 1.2 m/s at FW_THR_MAX=0.9). TECS traded speed
+     for altitude until stall.
+  3. FW_P_LIM_MAX=32° allowed pitch_sp 28°.
+- Fix (airframe 4501, uncommitted pending verification):
+  FW_AIRSPD_STALL=14, FW_AIRSPD_MIN 12→15 (perf-model sanity requires
+  MIN ≥ STALL), FW_T_CLMB_R_SP 5→1.5, FW_T_CLMB_MAX 6→2,
+  FW_P_LIM_MAX 32→20, pin RTL_RETURN_ALT=20 / RTL_DESCEND_ALT=15 /
+  RTL_LOITER_RAD=50 / RTL_LAND_DELAY=0 as set-defaults.
+  Note FW_AIRSPD_MIN raise also moves fw_rate_control back-transition
+  integrator-reset threshold 12→15 m/s and trim interpolation band —
+  re-verify back-transition balloon in verification run.
+- Verification (rtl3): fresh params storage, same defaults runtime
+  override (60/30/80) to prove the climb-to-60 stall fix worst-case;
+  expect slow climb ~1.5 m/s, no underspeed departure, then normal
+  MOVE_TO_LOITER/LOITER_DOWN/MOVE_TO_LAND back-transition/land/disarm.
+
+### RTL fix verification (2026-12-11, runs rtl3/reg1/reg2)
+
+- rtl3 (22_41_56.ulg) at full defaults 60/30/80: CLIMBING to 60 m
+  clean — IAS min 19.8 m/s, pitch_sp max 11.2°, height-rate demand
+  max 1.38 m/s, underspeed never triggered (rtl2: IAS→10.3, pitch_sp
+  28°, dive/quad-chute). LOITER_DOWN to 30 m performed, MOVE_TO_LAND
+  back-transition excursion 1.78 m (peak +1.53 m), no chute/failure;
+  MC return yaw range 24°/120 s drift (no oscillation at cruise 1.0 —
+  Anomaly B was aggravated by the test-only cruise bump in repro #1);
+  LAND → touchdown → disarm +2.0 s after landing detected.
+- Demo regression reg1 (23_41_44.ulg) with corrected MIN/STALL:
+  sequence clean but back-transition balloon +1.75 m / excursion
+  2.54 m (baseline +0.8 m). Cause: fw_rate_control scaling cap
+  trim/max(IAS,STALL) fell 2.86→1.43, slowing late-transition pitch.
+- Compensation reg2 (00_09_13.ulg): DVT_BK_Z_P 1.4→1.75,
+  DVT_BK_V_P 0.052→0.065 (runtime, then pinned in airframe):
+  balloon +1.11 m, excursion 1.35 m, sink −0.23 m, no chute.
+  Accepted trade-off: stall protection (MIN 15 / STALL 14) is
+  safety-critical; balloon recovered to ~1.1 m via altitude gains.
+- Stop: RTL from FW completes at defaults (the failing config) and
+  the demo sequence is clean. Committing airframe fix.
