@@ -83,9 +83,13 @@ param set DVT_LD_UP 1.20
 param set VT_B_PSHER_DLY 0.25
 # Back-transition altitude pitch gains: firmer (2x) than front-transition
 # because the balloon builds in the first ~3 s of pusher hold. Pitch blend
-# itself runs over half of VT_B_TRANS_RAMP in code.
-param set DVT_BK_Z_P 1.4
-param set DVT_BK_V_P 0.052
+# itself runs over half of VT_B_TRANS_RAMP in code. Raised a further 25%
+# after FW_AIRSPD_MIN/STALL were corrected (12/7 -> 15/14) for TECS stall
+# protection: the lower fw_rate_control airspeed-scaling cap (trim/stall)
+# slows the late-transition pitch response, and the firmer altitude loop
+# recovered the balloon from +1.75 m to +1.11 m (excursion 2.54 -> 1.35 m).
+param set DVT_BK_Z_P 1.75
+param set DVT_BK_V_P 0.065
 param set DVT_BK_OMEGA 500
 param set VT_B_TRANS_RAMP 2
 param set VT_B_TRANS_DUR 10
@@ -136,7 +140,14 @@ param set-default FW_YR_P 0.2
 # pitch integrator could compensate. DVT_TR_PITCH separately supplies the
 # higher angle needed while loading the wing at lower transition speed.
 param set FW_PSP_OFF 6
-param set FW_AIRSPD_MIN 12
+# Plant stall: CLa=5.7/rad, alpha_stall=12.0 deg (0.2094 rad) gives
+# CLmax=1.19, so Vstall = 20*sqrt(0.587/1.19) = 14.0 m/s (1g). The generic
+# FW_AIRSPD_STALL default (7) put TECS underspeed protection at ~11 m/s,
+# below departure: an RTL climb demand at 15 m to RTL_RETURN_ALT=60 m
+# stalled the aircraft (airspeed 17 -> 10 m/s in 1.6 s, dive, quad-chute).
+# MIN must stay >= STALL (performance model sanity check).
+param set FW_AIRSPD_STALL 14
+param set FW_AIRSPD_MIN 15
 param set FW_AIRSPD_TRIM 20
 param set FW_AIRSPD_MAX 25
 # Max FW bank for this demo airframe. At the 50 deg default the loiter
@@ -146,17 +157,31 @@ param set FW_AIRSPD_MAX 25
 # window. 20 deg keeps the entry sink well inside that protection band
 # while still allowing a normal loiter turn. The protection is unchanged.
 param set FW_R_LIM 20
-param set-default FW_P_LIM_MAX 32
+# TECS pitch demand guard: trim pitch is ~6 deg; 20 deg caps the energy
+# trade TECS can make for altitude before speed decay becomes hazardous.
+param set-default FW_P_LIM_MAX 20
 param set-default FW_P_LIM_MIN -15
 param set FW_THR_MIN 0.10
 param set FW_THR_TRIM 0.55
 param set FW_THR_MAX 0.90
-param set-default FW_T_CLMB_R_SP 5
-param set-default FW_T_CLMB_MAX 6
+# Excess power at trim (20 m/s) supports only ~1.2 m/s climb (pusher
+# Tmax=14 N at omega_max=874 rad/s, k=1.834e-5; level drag ~8 N). The
+# previous 5/6 m/s demands made TECS pitch up to 28 deg, bleed speed
+# through stall, and dive during RTL CLIMBING loiter-to-alt transitions.
+param set-default FW_T_CLMB_R_SP 1.5
+param set-default FW_T_CLMB_MAX 2
 param set-default FW_T_SINK_MAX 2.7
 param set-default FW_T_SINK_MIN 2.2
 param set-default FW_W_EN 1
 param set-default NAV_DLL_ACT 2
+# Demo RTL geometry: defaults (60 m return / 30 m descend / 80 m loiter)
+# force a long FW climb loiter and descent circle at demo altitudes
+# (5-15 m). Pin values matched to the demo profile; RTL still returns,
+# back-transitions, and lands through the full navigator sequence.
+param set-default RTL_RETURN_ALT 20
+param set-default RTL_DESCEND_ALT 15
+param set-default RTL_LOITER_RAD 50
+param set-default RTL_LAND_DELAY 0
 
 # Three consecutive motor slots; the native allocator conversion will assign
 # lift motors to the MC matrix and the rear pusher to the FW matrix.
