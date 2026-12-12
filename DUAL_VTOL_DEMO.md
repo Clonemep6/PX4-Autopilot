@@ -110,6 +110,21 @@ over half the ramp, pusher hold delay 0.25 s. Balloon fell to **0.66–0.86 m**
 Touchdown→landed stayed 6–10 s. Three consecutive runs (5 m, 5 m, 15 m) with
 no adverse events.
 
+RTL stall fix (runs rtl2/rtl3, reg1/reg2): RTL from FW at stock geometry
+(60 m return / 30 m descend / 80 m loiter) crashed — the CLIMBING
+loiter-to-alt demanded 5–6 m/s climb, TECS pitched to 28° and bled
+airspeed 19.9→10.3 m/s through the plant's real 14.0 m/s stall
+(`CLa=5.7/rad`, `alpha_stall=12°` → `CLmax=1.19`) before underspeed
+protection (thresholded ~11 m/s from the generic `FW_AIRSPD_STALL=7`
+default) could react; dive and quad-chute. Airframe corrections:
+`FW_AIRSPD_STALL=14`, `FW_AIRSPD_MIN=15` (was 12), `FW_T_CLMB_R_SP=1.5`,
+`FW_T_CLMB_MAX=2` (sustainable excess-power climb ≈1.2 m/s),
+`FW_P_LIM_MAX=20`, plus demo RTL geometry pinned (20/15/50 m). The
+MIN/STALL change lowers the `fw_rate_control` scaling cap
+(trim/stall), so `DVT_BK_Z_P/V_P` rose 25% to 1.75/0.065 (balloon
++1.75 m → +1.11 m). Verified: RTL at full defaults completes
+(climb IAS ≥19.8 m/s, pitch_sp ≤11.2°), demo sequence clean.
+
 Evaluation against Gazebo ground truth (`vehicle_local_position_groundtruth`,
 logged for evaluation only — see §4): EKF z error vs ground truth was
 −0.43 m (forward) / −0.63 m (FW) in run 1 and +0.05 m / −0.15 m in run 2
