@@ -57,6 +57,8 @@ private:
  void publishStatus(const dvt_control_status_s &status);
  dvh::Config _cfg{};
  dvh::C5 _previous{};
+ float _nacelle_fold_rad{}; ///< commanded nacelle fold angle [rad], 0 = vertical thrust
+ float _fw_phase_time{}; ///< time spent in current FORWARD_FLIGHT episode [s]
  float _idle_omega{400.f};
  float _spool_seconds{5.f};
  bool _run_requested{false};

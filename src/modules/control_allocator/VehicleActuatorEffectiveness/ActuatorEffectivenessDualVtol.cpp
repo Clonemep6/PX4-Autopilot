@@ -404,9 +404,9 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
  const bool armed=_status.arming_state==vehicle_status_s::ARMING_STATE_ARMED;
  if(armed && !_armed_last){
   _allow_run=_run_requested && _config_valid;
-  _arm_time=now;_previous={};
+  _arm_time=now;_previous={};_nacelle_fold_rad=0.f;_fw_phase_time=0.f;
  }
- if(!armed){_allow_run=false;_arm_time=0;_previous={};_dvt_pusher_output=0.f;
+ if(!armed){_allow_run=false;_arm_time=0;_previous={};_nacelle_fold_rad=0.f;_fw_phase_time=0.f;_dvt_pusher_output=0.f;
   _dvt_pusher_estimate=0.f;_dvt_cooperative.reset();_dvt_coop_tracking=false;
   _dvt_air_ready=false;_dvt_last_air_time=0;_dvt_last_q=0.f;
   for(float &v:_dvt_surface_flight_output){v=0.f;}
@@ -586,7 +586,17 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
  diag.requested_forward_force=native_vtol
   ? native_rotor_fx + _dvt_pusher_max_force*pusher_target*pusher_target : request(3)*scale[3];
 
- const std::array<float,3> moment_request{{request(0)*scale[0],request(1)*scale[1],request(2)*scale[2]}};
+ float yaw_request=request(2)*scale[2];
+  if(native_vtol){
+   // In forward flight vtol_att_control encodes the nacelle fold angle
+   // (pi/2) in this slot instead of a yaw moment; fade MC yaw authority
+   // out as the nacelles fold (FW yaw is owned by the surface matrix).
+   // No hard zero at FW entry: abrupt allocation changes there were
+   // measured to dip the aircraft ~0.8 m through the post-transition
+   // altitude-loss window.
+   yaw_request*=1.f-dvh::bound(_nacelle_fold_rad/(dvh::pi/2.f),0.f,1.f);
+  }
+  const std::array<float,3> moment_request{{request(0)*scale[0],request(1)*scale[1],yaw_request}};
  dvt::CooperativeResult surfaces{};
  surfaces.rotor_moment=moment_request;
  bool manual_neutral=true;
@@ -682,6 +692,38 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
  out(3)=_previous[4];out(5)=_previous[4];
  out(4)=(_cfg.tilt_trim[0]+_previous[2]*_cfg.tilt_limit)/(dvh::pi/2.f);
  out(6)=(_cfg.tilt_trim[1]+_previous[3]*_cfg.tilt_limit)/(dvh::pi/2.f);
+ if(native_vtol){
+  // Nacelle fold: rotate the lift motors to horizontal thrust only in
+  // steady fixed-wing flight, where they are stopped and unloaded, and
+  // back to neutral (full MC tilt authority) for hover. Folding during
+  // the forward transition quad-chuted a run (tilting the still-loaded
+  // lift thrust away sank through the 1 m altitude-loss band before
+  // the wing took over); folding immediately at FW entry also sank
+  // ~1.7 m through the post-transition window (pod rotation vs the
+  // slow TECS pitch loop). So fold-in starts 4 s into forward flight
+  // at 0.10 rad/s. Untilting is fast (1.0 rad/s) at the start of the
+  // back transition, while the motors are still stopped: spooling them
+  // first and untilting slowly produced a +5.7 m balloon as vertical
+  // thrust appeared suddenly near hover recovery.
+  const float dt_bounded=dvh::bound(dt,0.f,.1f);
+  _fw_phase_time = phase==FlightPhase::FORWARD_FLIGHT ? _fw_phase_time+dt_bounded : 0.f;
+  float fold_target=0.f;
+  if(phase==FlightPhase::FORWARD_FLIGHT && _fw_phase_time>4.f){
+   fold_target=dvh::pi/2.f;
+  }
+  const float fold_rate = fold_target>_nacelle_fold_rad ? 0.10f : 1.0f;
+  const float fold_step=fold_rate*dt_bounded;
+  _nacelle_fold_rad+=dvh::bound(fold_target-_nacelle_fold_rad,-fold_step,fold_step);
+  const float fold_frac=dvh::bound(_nacelle_fold_rad/(dvh::pi/2.f),0.f,1.f);
+  out(4)=dvh::bound((_nacelle_fold_rad+(1.f-fold_frac)*out(4)*(dvh::pi/2.f))/(dvh::pi/2.f),-1.f,1.f);
+  out(6)=dvh::bound((_nacelle_fold_rad+(1.f-fold_frac)*out(6)*(dvh::pi/2.f))/(dvh::pi/2.f),-1.f,1.f);
+  // Hold the lift motors off while untilting for the back transition:
+  // spooling them against a folded nacelle produced a multi-metre
+  // balloon/sink pair as vertical thrust appeared mid-untilt. They
+  // spool from neutral once the fold completes, as in the baseline
+  // (unfolded) transition this tuning was verified against.
+  if(phase==FlightPhase::TRANSITION_FF_TO_HF && fold_frac>0.02f){out(0)=0.f;out(1)=0.f;}
+ }
  auto achieved=dvh::forward(_cfg,_previous);
  diag.rotor_forward_force=achieved[3];
  for(int i=0;i<3;i++){
