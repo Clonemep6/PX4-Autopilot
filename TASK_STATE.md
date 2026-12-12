@@ -2219,3 +2219,15 @@ captures publish.
   timer) — documented trade-off; no chutes/failures in fold4–9.
   Low-altitude caution: at 5 m demo alt the back-transition trough
   projects to ~1.6–2.5 m AGL.
+- CORRECTION (fold10/11 re-measurement): the −2…−5 m "sink" values
+  above were landing-descent contamination (monitor_land fires at
+  recovery; window extended 3 s past it at the new 1.5 m/s descent).
+  Measured strictly inside [transition start, MC recovery], every
+  fold configuration has trough ≥ −0.70 m and recovery altitude
+  within ±1.4 m of start. Real fold cost is balloon only.
+- fold11 final (5ec10ff01c: untilt 0.5 rad/s + hold-off, yaw fade):
+  excursion 1.77 m (baseline 1.35 m), balloon +1.33 m, trough
+  −0.44 m, recovery −0.37 m, vz_rec +0.15, dur 9.9 s, entry loss
+  0.44 m, nacelles ±90.0°/neutral. Near-baseline smoothness with
+  the fold feature retained. The ≥10 m back-transition caution
+  below is superseded by these in-window numbers.

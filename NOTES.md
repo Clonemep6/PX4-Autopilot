@@ -75,3 +75,9 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   (baseline) but sink −3.39 m (baseline −0.23 m) — serial
   untilt→spool vs pitch-blend timer. Low-altitude caution noted
   in TASK_STATE.md. Pushed at user request.
+- `5ec10ff01c` fix(control_allocator): gentler nacelle untilt
+  (0.5 rad/s + motor hold-off). Re-measurement showed the reported
+  sink was landing-descent contamination past recovery; in-window
+  troughs are ≥−0.70 m in all fold configs. fold11 final:
+  excursion 1.77 m vs 1.35 m baseline, balloon +1.33 m, trough
+  −0.44 m, entry loss 0.44 m. Pushed at user request.
