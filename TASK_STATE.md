@@ -2150,3 +2150,50 @@ captures publish.
   safety-critical; balloon recovered to ~1.1 m via altitude gains.
 - Stop: RTL from FW completes at defaults (the failing config) and
   the demo sequence is clean. Committing airframe fix.
+
+## Speed-profile work (2026-12-11/12, runs spd1/spd2)
+
+- Request: MC cruise up to 8 m/s; ascent max 2.0 m/s tapering to
+  ≤0.5 near target; descent 1.5 m/s, final approach 0.5 m/s.
+- spd1 (runtime cruise 8 bump only): peak cruise ~4.6 m/s on a 65 m
+  leg. Limiters found: MPC_JERK_AUTO=0.3, MPC_ACC_HOR(_MAX)=0.4
+  (airframe hard-set overriding 2.0 defaults), and FlightTaskAuto
+  caps trajectory accel at g*tan(DVH_POS_TILT=8°)=1.38 m/s² for
+  DVH_EN=1/CA=9 airframes regardless of MPC_ACC_HOR_MAX.
+- Airframe edits (uncommitted): CRUISE 8 / VEL_MAX 10, ACC 2.0,
+  JERK_AUTO 1.2, DVH_POS_TILT 8→14 (traj accel cap 2.44, pos tilt
+  cap 14°), Z_VEL_MAX_UP 2.0 / DN 1.5, TKO_SPEED 2.0, LAND_SPEED
+  1.0→0.5 with LAND_ALT1=10 / ALT2=3 (taper 1.5→0.5 over 10→3 m;
+  CRWL needs rangefinder, absent in SITL, so taper is altitude-based).
+- spd2 results: takeoff climb 2.12 m/s max with taper ✓; MC return
+  peak 6.75 m/s on ~120 m leg (accel/jerk limited, cruise 8 set) ✓-ish;
+  touchdown→disarm 2.0 s ✓. BUT:
+  1. Landing descent flat 0.55 m/s — MPC_Z_V_AUTO_DN was persisted
+     0.5 in storage (trajectory cap), flattening the taper. Fixed by
+     hard-setting MPC_Z_V_AUTO_UP=2.0/DN=1.5 in airframe.
+  2. Yaw swung 101° during fast MC return (heading-along-trajectory
+     with WV_EN=1). Fixed by WV_EN=0 hard-set (RTL yaw = destination).
+  3. Forward transition stretched 11.4→28.0 s, altitude band
+     ±1.3 m (was ±0.4): stronger MC vertical authority (Z_VEL caps
+     0.5→2.0/1.5) let altitude drift +1.9 m, blocking
+     dualWingSupportReady()'s |Δz|<0.5 m gate until t≈55 s at
+     29.5 m/s. spd3 re-tests; if still dragging, isolate by
+     reverting Z_VEL_MAX_UP (AUTO ascent unaffected via Z_V_AUTO_UP).
+
+### spd3 verification (2026-12-12) — all profiles meet spec
+
+- Takeoff: climb max 1.86–2.12 m/s, tapering to 0.51 m/s at 2 m
+  remaining / 0.20 at 1 m; altitude peak 14.99 m (zero overshoot).
+- Forward transition: 11.2 s, band 14.77–15.42 m (±0.3 m).
+  Root cause of spd2 drag was MPC_Z_V_AUTO_UP=0.5 (trajectory
+  vertical cap) starving altitude hold during transition, NOT
+  Z_VEL_MAX_UP as first hypothesized.
+- MC return: peak 7.31 m/s on ~140 m leg (cruise param 8.0;
+  accel/jerk envelope). Yaw: single rotation to home yaw then
+  92–94° stable (WV_EN=0 fix). Hover pos std ≤0.43 m with
+  DVH_POS_TILT=14.
+- Back-transition balloon +1.27 m. Landing: 1.52 m/s descent
+  tapering 1.5→0.54 across 10→3 m, final ~0.54, disarm +2.0 s.
+- Committed 8ac3dfb842 (airframe). Remaining known smoothness
+  item: none outstanding from spd runs; MC peak speed on short
+  legs is accel-envelope limited by design (jerk 1.2).

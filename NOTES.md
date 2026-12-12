@@ -45,3 +45,19 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   still carries uncommitted user hunks (DVT_EN/VEL_EN boot defaults,
   airspeed_selector removal) plus rcS/px4-rc.mavlink edits — left
   untouched for the user to commit separately.
+
+## Speed-profile round (2026-12-12)
+
+- `8ac3dfb842` fix(airframe-4501): 8 m/s MC cruise and shaped
+  vertical speed profile. CRUISE 8 / VEL_MAX 10, ACC_HOR(_MAX) 2.0,
+  JERK_AUTO 1.2, DVH_POS_TILT 8→14 (trajectory accel envelope for
+  DVH airframes is min(MPC_ACC_HOR, g·tan(DVH_POS_TILT)));
+  Z_VEL_MAX_UP 2.0 / DN 1.5, Z_V_AUTO_UP 2.0 / DN 1.5 (were persisted
+  0.5 — flattened landing taper and starved transition altitude
+  hold), TKO_SPEED 2.0, LAND_SPEED 0.5 with ALT1=10/ALT2=3 taper,
+  WV_EN=0 (fixed RTL destination yaw). Also landed the user's
+  airspeed_selector removal (shared hunk).
+- Verified spd3: climb ≤2.1 m/s tapering ≤0.5 in last metre, zero
+  overshoot; MC peak 7.31 m/s (~140 m leg, cruise param 8);
+  descent 1.5→0.54 taper; yaw single rotation then ±1°;
+  fwd transition 11.2 s ±0.3 m; disarm +2 s. Pushed at user request.

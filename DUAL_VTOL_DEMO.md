@@ -125,6 +125,19 @@ MIN/STALL change lowers the `fw_rate_control` scaling cap
 +1.75 m → +1.11 m). Verified: RTL at full defaults completes
 (climb IAS ≥19.8 m/s, pitch_sp ≤11.2°), demo sequence clean.
 
+Speed profile (runs spd1–spd3): MC cruise now **8 m/s**
+(`MPC_XY_CRUISE=8`, `VEL_MAX=10`, `ACC_HOR=2.0`, `JERK_AUTO=1.2`,
+`DVH_POS_TILT=14` — for DVH airframes the AUTO trajectory accel
+envelope is `min(MPC_ACC_HOR, g·tan(DVH_POS_TILT))`). Vertical:
+ascent ≤2.0 m/s (`MPC_Z_VEL_MAX_UP`/`MPC_Z_V_AUTO_UP`/
+`MPC_TKO_SPEED`) tapering via the position loop to ≤0.5 m/s in the
+last metre; descent 1.5 m/s (`MPC_Z_VEL_MAX_DN`/`MPC_Z_V_AUTO_DN`)
+tapering to a 0.5 m/s final approach (`MPC_LAND_SPEED=0.5` between
+`MPC_LAND_ALT2=3 m` and `MPC_LAND_ALT1=10 m`). `WV_EN=0` pins RTL
+yaw to the destination heading. Verified: peak MC speed 7.3 m/s on
+a ~140 m leg (param cruise 8), zero takeoff overshoot, landing
+taper 1.5→0.54 m/s, normal disarm.
+
 Evaluation against Gazebo ground truth (`vehicle_local_position_groundtruth`,
 logged for evaluation only — see §4): EKF z error vs ground truth was
 −0.43 m (forward) / −0.63 m (FW) in run 1 and +0.05 m / −0.15 m in run 2
