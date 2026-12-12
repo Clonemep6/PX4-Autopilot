@@ -40,7 +40,8 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
 - Verified rtl3 at full defaults 60/30/80: climb IAS ≥19.8 m/s,
   pitch_sp ≤11.2°, full sequence to normal disarm; demo regression
   runs clean (back-transition balloon +1.11 m after BK retune).
-- Not pushed (per standing instructions). The same airframe file
+- Pushed to origin/agent/transition-tuning at user request
+  (8bfc29a0af, ce735e6b29, eb647412d8). The same airframe file
   still carries uncommitted user hunks (DVT_EN/VEL_EN boot defaults,
   airspeed_selector removal) plus rcS/px4-rc.mavlink edits — left
   untouched for the user to commit separately.
