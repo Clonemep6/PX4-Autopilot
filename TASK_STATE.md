@@ -2197,3 +2197,25 @@ captures publish.
 - Committed 8ac3dfb842 (airframe). Remaining known smoothness
   item: none outstanding from spd runs; MC peak speed on short
   legs is accel-envelope limited by design (jerk 1.2).
+
+## Nacelle fold 90° (2026-12-12, runs fold1–fold9)
+
+- Pre-existing dead wiring found: vtol_att_control writes fold
+  target π/2 (FW_MODE) into torque_setpoint_0.xyz[2], but the
+  DualVtol allocator consumed it as yaw moment (differential
+  nacelle tilt in FW). Blade hinges (fold_rad) already auto-cycle.
+- Implemented in ActuatorEffectivenessDualVtol: fold state ramped
+  by flight phase (only FORWARD_FLIGHT, start +4 s, 0.10 rad/s in,
+  1.0 rad/s out), MC tilt outputs blended by (1−fold_frac), yaw
+  request faded by fold fraction, lift motors held off during
+  back-transition untilt (frac>0.02) so spool starts from neutral.
+- Ablations: fold during fwd transition → quad-chute (alt loss);
+  fold at FW entry (0.5 rad/s) → −1.7 m through chute window.
+- fold9 (shipped, 4d3121e58b): nacelles exactly +90.0° both in FW,
+  neutral/control-active in MC; fwd transition 11.1 s ±0.3 m
+  (unchanged); post-entry dip 0.53 m loss (inside 1 m band);
+  back-transition balloon +1.11 m (baseline-equal) but sink
+  −3.39 m vs −0.23 m baseline (serial untilt→spool vs pitch-blend
+  timer) — documented trade-off; no chutes/failures in fold4–9.
+  Low-altitude caution: at 5 m demo alt the back-transition trough
+  projects to ~1.6–2.5 m AGL.

@@ -125,6 +125,18 @@ MIN/STALL change lowers the `fw_rate_control` scaling cap
 +1.75 m → +1.11 m). Verified: RTL at full defaults completes
 (climb IAS ≥19.8 m/s, pitch_sp ≤11.2°), demo sequence clean.
 
+Nacelle fold (runs fold4–fold9): in steady forward flight the two
+lift-motor nacelles rotate to **+90°** (horizontal thrust axis) and
+back to neutral/control-active in MC
+(`ActuatorEffectivenessDualVtol` fold state; fold-in 0.10 rad/s
+starting 4 s after FW entry, untilt 1.0 rad/s at back-transition
+with motors held off until untilted). Folding *during* the forward
+transition or immediately at FW entry quad-chutes (lift thrust
+tilts away before the wing loads / through the 1 m loss band).
+Measured cost: back-transition sink −3.4 m vs −0.23 m unfolded
+(serial untilt→spool vs the pitch-blend timer) — keep back-transition
+altitude healthy (≥10 m recommended) until sequencing is refined.
+
 Speed profile (runs spd1–spd3): MC cruise now **8 m/s**
 (`MPC_XY_CRUISE=8`, `VEL_MAX=10`, `ACC_HOR=2.0`, `JERK_AUTO=1.2`,
 `DVH_POS_TILT=14` — for DVH airframes the AUTO trajectory accel

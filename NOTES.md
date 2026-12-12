@@ -61,3 +61,17 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   overshoot; MC peak 7.31 m/s (~140 m leg, cruise param 8);
   descent 1.5→0.54 taper; yaw single rotation then ±1°;
   fwd transition 11.2 s ±0.3 m; disarm +2 s. Pushed at user request.
+
+## Nacelle fold (2026-12-12)
+
+- `4d3121e58b` feat(control_allocator): fold dual-VTOL nacelles to
+  90 deg in forward flight. Allocator ramps fold state (in FW only,
+  +4 s delay, 0.10 rad/s in / 1.0 rad/s out), fades MC tilt/yaw
+  authority by fold fraction, holds lift motors off during
+  back-transition untilt. Fixes the dead π/2 encoding in the MC
+  yaw-torque slot being consumed as a yaw moment.
+- Verified fold9: nacelles +90.0° in FW, neutral in MC; fwd
+  transition unchanged; entry dip 0.53 m; back balloon +1.11 m
+  (baseline) but sink −3.39 m (baseline −0.23 m) — serial
+  untilt→spool vs pitch-blend timer. Low-altitude caution noted
+  in TASK_STATE.md. Pushed at user request.
