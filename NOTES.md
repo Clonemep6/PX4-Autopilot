@@ -86,3 +86,16 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   std 2.31°→0.92°, descent 0.42°, hover 0.13°; 0.7/0.28 was tested
   and rejected (fwd-transition balloon via allocation coupling).
   Verified fold13 full sequence clean. Pushed at user request.
+
+## Wind toggle/gusts + gate fix (2026-12-12)
+
+- PX4 `7a8b113769`: TakeoffGate dwell-mean horizontal speed +
+  DVT_HOV_VXY=0.6 (transitions accepted in gusting wind; calm
+  behavior unchanged). gz submodule `fe9cc8b`: wind world
+  generator + gust modulator scripts (runtime Wind topic;
+  WindEffects plugin unusable here — blocks scene/info).
+- Caution recorded: per-link enable_wind breaks calm transitions
+  (gz bounding-box drag in all worlds) — do not enable on links.
+- Known limitation: ≥4 m/s headwind forward transition can trap
+  below blend speed (pusher vs FF+drag equilibrium) → timeout
+  quad-chute. Calm verified identical (calm5). Pushed.

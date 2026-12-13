@@ -2247,3 +2247,26 @@ captures publish.
   restored 11.2 s ±0.3 m, entry loss 0.35 m, back excursion
   2.65 m (balloon +0.58, trough −2.07, dur 21 s — duration varies
   widely run-to-run in all fold configs; single-run noise).
+
+## Wind testing (2026-12-12, runs wind1–wind8, calm2–calm5)
+
+- Toggleable wind via gz world `<wind>` element + runtime Wind
+  topic (`/world/default_wind/wind/`): `make_wind_world.sh`
+  (mean/dir) + `wind_gusts.sh` (mean + sine gust + noise, peak
+  ≈ mean·(1+amp)+3σ). WindEffects plugin NOT usable here (blocks
+  scene/info registration in PX4's world → startup timeout).
+- Vehicle links must NOT set enable_wind: gz Physics then applies
+  bounding-box drag in EVERY world (even calm) — measured to stall
+  the forward-transition IAS build at ~4.7 m/s (below blend) →
+  timeout quad-chute. Reverted (calm5: 11.2 s transition restored).
+- Gate fix (7a8b113769): TakeoffGate qualifies horizontal speed on
+  dwell-window MEAN (3× instantaneous sanity cap), DVT_HOV_VXY=0.6.
+  Unit tests pass. Transitions now ACCEPTED in 4 m/s gusting wind.
+- KNOWN LIMITATION: forward transition into ≥4 m/s HEADWIND traps:
+  vehicle weathervanes into wind during hover; pusher thrust
+  (~6–8 N plant) vs transition FF accel (~5.5 N) + headwind drag
+  equilibrates below blend speed → open-loop timeout chute.
+  Pusher boost and FF-zeroing both tried and reverted (boost
+  insufficient; FF-zero breaks calm — FF is load-bearing there).
+  Needs blend-weight/FF rework — future work. Calm verified
+  identical after all wind changes (calm5 full sequence).
