@@ -98,4 +98,7 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   (gz bounding-box drag in all worlds) — do not enable on links.
 - Known limitation: ≥4 m/s headwind forward transition can trap
   below blend speed (pusher vs FF+drag equilibrium) → timeout
-  quad-chute. Calm verified identical (calm5). Pushed.
+  quad-chute. Calm verified identical (calm5/calm6 at HEAD).
+  Pusher-boost and FF-zero experiments were tried in wind and
+  reverted (boost: pitch/alt chute; FF-zero: breaks calm).
+  Shipped = HEAD with gate fix only. Pushed.

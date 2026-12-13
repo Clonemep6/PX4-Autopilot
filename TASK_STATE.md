@@ -2266,7 +2266,11 @@ captures publish.
   vehicle weathervanes into wind during hover; pusher thrust
   (~6–8 N plant) vs transition FF accel (~5.5 N) + headwind drag
   equilibrates below blend speed → open-loop timeout chute.
-  Pusher boost and FF-zeroing both tried and reverted (boost
-  insufficient; FF-zero breaks calm — FF is load-bearing there).
-  Needs blend-weight/FF rework — future work. Calm verified
-  identical after all wind changes (calm5 full sequence).
+  Pusher boost and FF-zeroing both tried and reverted (boost@3s
+  caused pitch/altitude chute in wind10; FF-zero breaks calm —
+  FF is load-bearing there). Needs blend-weight/FF rework —
+  future work. Calm verified identical after all wind changes
+  (calm5/calm6 full sequences at HEAD: fwd 11.2 s, −90° fold,
+  entry loss ~0.4 m, back excursion varies 1.8–5.3 m run-to-run
+  with entry conditions, no failures). Shipped config = HEAD
+  (gate mean fix + DVT_HOV_VXY=0.6); wind experiments reverted.
