@@ -102,3 +102,10 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   Pusher-boost and FF-zero experiments were tried in wind and
   reverted (boost: pitch/alt chute; FF-zero: breaks calm).
   Shipped = HEAD with gate fix only. Pushed.
+- `d519b9abb5` feat(vtol): max-acceleration transition mode.
+  Opt-in latch (height-gated), FF ramp-down on stagnation,
+  relaxed chute/gate altitude bands while active, faster untilt
+  (1.0 rad/s, spool at 35% fold). Verified: calm ON = baseline;
+  steady 7 m/s headwind and gusty 4±50% both complete transitions
+  and landings (runtime DVT_HOV_VXY raise used for gate
+  acceptance in wind; shipped default stays 0.6). Pushed.

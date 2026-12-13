@@ -2282,3 +2282,17 @@ captures publish.
   to HEAD (mc_pos_control FF experiments removed); calm6-verified
   configuration is the shipped baseline. Future: blend-weight by
   ground speed, or larger real pusher margin.
+- RESOLVED by max-acceleration mode (d519b9abb5, runs wind15/18/19,
+  maxacc4/5): opt-in DVT_MAXACC_EN, latched at transition start only
+  ≥DVT_MAXACC_ALT (10 m) AGL: FF ramp-down on stagnation (>4 s below
+  6 m/s, 6 s ramp — gentler than wind13's 3 s), altitude-loss chute
+  band and wing-ready gate band relaxed to DVT_MAXACC_LOSS (2.5 m)
+  while active, untilt 1.0 rad/s + spool release at 35% fold.
+  Verified: calm ON = baseline (11.2 s, ramp inert); steady 4 m/s
+  headwind completes (loss 1.08 m < relaxed band); steady 7 m/s
+  completes (16.8 s, loss 1.04 m); gusty 4±50% completes with
+  back-transition trough −0.93 m (was −4 m plunge → min-alt chute).
+  Wind tests used runtime DVT_HOV_VXY=1.2–2.0 for gate acceptance
+  (shipped airframe default remains 0.6; raise at runtime in wind).
+  Max wind tested: 7 m/s steady headwind. Landing drift in wind
+  (19–25 m) is the weak-XY-gain steady-state error, by design.
