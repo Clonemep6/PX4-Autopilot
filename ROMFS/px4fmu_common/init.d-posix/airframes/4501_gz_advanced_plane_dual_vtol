@@ -37,6 +37,12 @@ param set DVT_FWD_REQ 0
 param set DVT_COOP_EN 0
 param set DVT_PITCH_SP 0
 param set DVT_HOV_ALT 2
+# Mean (dwell-window) horizontal speed allowed for transition
+# acceptance. The default 0.3 m/s instantaneous limit permanently
+# rejected transitions in 4 m/s gusting wind (hover ground-speed
+# excursions from gust compensation); 0.6 m/s mean still blocks
+# sustained drift while permitting gusty-hover transitions.
+param set DVT_HOV_VXY 0.6
 param set THR_MDL_FAC 0
 param set CA_R_REV 0
 param set CA_FAILURE_MODE 0

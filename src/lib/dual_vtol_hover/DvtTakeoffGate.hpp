@@ -75,24 +75,65 @@ public:
 
     if (_output.reason != TakeoffGateReason::Qualifying &&
         _output.reason != TakeoffGateReason::Ready) {
-      _qualified_since = 0;
+      resetQualification();
+      return _output;
+    }
+
+    // Horizontal speed qualifies on the dwell-window mean, not
+    // instantaneously: in wind the vehicle continuously corrects for
+    // gusts, so instantaneous ground speed routinely exceeds the
+    // limit while the hover is genuinely stable. Sustained drift
+    // still blocks (window mean above the limit), and a 3x-limit
+    // instantaneous excursion blocks immediately.
+    const float hspeed = std::hypot(input.vx, input.vy);
+
+    if (hspeed >= 3.f * config.maximum_horizontal_speed) {
+      resetQualification();
+      _output.reason = TakeoffGateReason::HorizontalSpeed;
       return _output;
     }
 
     if (_qualified_since == 0) {
       _qualified_since = input.now;
+      _hspeed_integral = 0.f;
+      _last_qualifying_now = input.now;
+      _output.reason = TakeoffGateReason::Qualifying;
+      return _output;
     }
 
+    const float dt = (_last_qualifying_now > 0 && input.now >= _last_qualifying_now)
+                         ? static_cast<float>(input.now - _last_qualifying_now) * 1e-6f
+                         : 0.f;
+    _hspeed_integral += hspeed * dt;
+    _last_qualifying_now = input.now;
+
     const uint64_t dwell_us = static_cast<uint64_t>(config.dwell_time * 1e6f);
-    _output.ready = input.now >= _qualified_since &&
-                    input.now - _qualified_since >= dwell_us;
-    _output.reason = _output.ready ? TakeoffGateReason::Ready
-                                   : TakeoffGateReason::Qualifying;
+    const uint64_t elapsed_us = input.now >= _qualified_since
+                                    ? input.now - _qualified_since
+                                    : 0;
+
+    if (elapsed_us < dwell_us) {
+      _output.reason = TakeoffGateReason::Qualifying;
+      return _output;
+    }
+
+    const float elapsed_s = static_cast<float>(elapsed_us) * 1e-6f;
+    const float mean_hspeed = elapsed_s > 0.f ? _hspeed_integral / elapsed_s : 0.f;
+
+    if (mean_hspeed <= config.maximum_horizontal_speed) {
+      _output.ready = true;
+      _output.reason = TakeoffGateReason::Ready;
+    } else {
+      resetQualification();
+      _qualified_since = input.now;
+      _last_qualifying_now = input.now;
+      _output.reason = TakeoffGateReason::HorizontalSpeed;
+    }
     return _output;
   }
 
   void resetPosition(float delta_z) {
-    _qualified_since = 0;
+    resetQualification();
     _output.ready = false;
 
     if (std::isfinite(_ground_z) && std::isfinite(delta_z)) {
@@ -145,15 +186,20 @@ private:
       return TakeoffGateReason::VerticalSpeed;
     }
 
-    if (std::hypot(input.vx, input.vy) >= config.maximum_horizontal_speed) {
-      return TakeoffGateReason::HorizontalSpeed;
-    }
-
+    // Horizontal speed is judged in update() on the dwell-window mean.
     return TakeoffGateReason::Qualifying;
+  }
+
+  void resetQualification() {
+    _qualified_since = 0;
+    _hspeed_integral = 0.f;
+    _last_qualifying_now = 0;
   }
 
   TakeoffGateOutput _output{};
   uint64_t _qualified_since{0};
+  uint64_t _last_qualifying_now{0};
+  float _hspeed_integral{};
   float _ground_z{NAN};
 };
 

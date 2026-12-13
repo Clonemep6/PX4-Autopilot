@@ -91,16 +91,30 @@ TEST(DvtTakeoffGate, RequiresContinuousStableDwell) {
   input.now = 1'700'000;
   EXPECT_TRUE(gate.update(config, input).ready);
 
+  // Brief excursions at the limit are tolerated (window mean).
   input.vx = config.maximum_horizontal_speed;
   input.now = 1'720'000;
+  EXPECT_TRUE(gate.update(config, input).ready);
+
+  // Sustained double-limit horizontal speed blocks when the window
+  // mean exceeds the limit.
+  input.vx = 2.f * config.maximum_horizontal_speed;
+  input.now = 2'420'000;
   const auto &moving = gate.update(config, input);
   EXPECT_FALSE(moving.ready);
   EXPECT_EQ(moving.reason, dvt::TakeoffGateReason::HorizontalSpeed);
 
+  // An instantaneous 3x-limit excursion blocks immediately.
+  input.vx = 3.f * config.maximum_horizontal_speed;
+  input.now = 2'440'000;
+  const auto &spike = gate.update(config, input);
+  EXPECT_FALSE(spike.ready);
+  EXPECT_EQ(spike.reason, dvt::TakeoffGateReason::HorizontalSpeed);
+
   input.vx = 0.f;
-  input.now = 1'740'000;
+  input.now = 2'460'000;
   EXPECT_FALSE(gate.update(config, input).ready);
-  input.now = 2'260'000;
+  input.now = 2'980'000;
   EXPECT_TRUE(gate.update(config, input).ready);
 }
 
