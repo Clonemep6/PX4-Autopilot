@@ -38,3 +38,4 @@ float32 forward_speed_setpoint # [m/s] Ground-relative horizontal speed request
 float32 heading_setpoint # [rad] NED yaw
 float32 altitude_setpoint # [m] NED z position, positive down
 float32 pitch_setpoint # [rad] Common aircraft pitch request
+bool max_accel_active # max-acceleration transition mode latched for this transition

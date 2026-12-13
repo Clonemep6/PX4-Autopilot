@@ -70,6 +70,7 @@
 #include <uORB/topics/vehicle_local_position_setpoint.h>
 #include <uORB/topics/vehicle_status.h>
 #include <uORB/topics/dvt_transition_status.h>
+#include <uORB/topics/airspeed_validated.h>
 
 using namespace time_literals;
 
@@ -119,6 +120,7 @@ private:
 	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
 	uORB::Subscription _dvt_vehicle_status_sub{ORB_ID(vehicle_status)};
+	uORB::Subscription _airspeed_sub{ORB_ID(airspeed_validated)};
 	uORB::Publication<dvt_transition_status_s> _dvt_transition_status_pub{ORB_ID(dvt_transition_status)};
 
 	hrt_abstime _time_stamp_last_loop{0};		/**< time stamp of last loop iteration */
@@ -133,6 +135,12 @@ private:
 	// One owner of the opt-in SITL forward trajectory and pusher authorization.
 	dvt::ForwardTask _dvt_forward_task{};
 	vehicle_status_s _dvt_vehicle_status{};
+	airspeed_validated_s _airspeed{};
+	hrt_abstime _trans_fw_since{};
+	hrt_abstime _trans_stagnant_since{};
+	bool _maxaccel_active{};
+	bool _maxacc_prev_trans_fw{};
+	float _maxacc_ground_z{NAN};
 	dvt_transition_status_s _dvt_last_status{};
 	trajectory_setpoint_s _setpoint{PositionControl::empty_trajectory_setpoint};
 	trajectory_setpoint_s _last_valid_setpoint{PositionControl::empty_trajectory_setpoint};
@@ -167,6 +175,8 @@ private:
 		(ParamFloat<px4::params::DVT_HOV_T>) _param_dvt_hov_t,
 		(ParamFloat<px4::params::DVT_HOV_VXY>) _param_dvt_hov_vxy,
 		(ParamFloat<px4::params::DVT_HOV_ZERR>) _param_dvt_hov_zerr,
+		(ParamInt<px4::params::DVT_MAXACC_EN>) _param_dvt_maxacc_en,
+		(ParamFloat<px4::params::DVT_MAXACC_ALT>) _param_dvt_maxacc_alt,
 		(ParamFloat<px4::params::DVT_LAND_T>) _param_dvt_land_t,
 		(ParamFloat<px4::params::DVT_PITCH_SP>) _param_dvt_pitch_sp,
 		(ParamFloat<px4::params::DVT_PIT_RATE>) _param_dvt_pit_rate,

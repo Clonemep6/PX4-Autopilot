@@ -278,6 +278,41 @@ parameters:
           max: 2
           decimal: 5
           unit: m/s
+        DVT_MAXACC_EN:
+          description:
+            short: Max-acceleration transition mode enable
+            long: When 1, a forward transition starting above DVT_MAXACC_ALT
+              uses full pusher throttle and forward accel feed-forward
+              (lift motors tilted forward) to break out of the low-speed
+              engagement trap (e.g. headwind), with the altitude-loss
+              quad-chute band relaxed to DVT_MAXACC_LOSS meanwhile.
+          type: enum
+          values:
+            0: Disabled
+            1: Enabled
+          default: 0
+        DVT_MAXACC_ALT:
+          description:
+            short: Minimum height to engage max-accel transition
+            long: Height above ground at transition start required before
+              max-acceleration mode will engage.
+          type: float
+          default: 10
+          min: 2
+          max: 100
+          decimal: 1
+          unit: m
+        DVT_MAXACC_LOSS:
+          description:
+            short: Altitude-loss band while max-accel active
+            long: Relaxed VT_QC_T_ALT_LOSS threshold used during a
+              max-acceleration transition.
+          type: float
+          default: 2.5
+          min: 0.5
+          max: 10
+          decimal: 1
+          unit: m
         DVT_HOV_T:
           description:
             short: Required continuous stable hover before request

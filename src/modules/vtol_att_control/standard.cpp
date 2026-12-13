@@ -66,12 +66,16 @@ bool Standard::dualWingSupportReady() {
   const hrt_abstime now = hrt_absolute_time();
   _allocation_sub.update(&_allocation);
   const auto fresh = [now](uint64_t t) { return t > 0 && t <= now && now - t < 300_ms; };
+  // Max-accel mode relaxes the altitude band for the same reason as
+  // the quad-chute loss band: the full-pusher build bobs altitude by
+  // more than the stock 0.5 m while the wing loads.
+  const float alt_band = _attc->maxAccelActive() ? math::max(0.5f, _param_dvt_maxacc_loss.get()) : 0.5f;
   bool ready = PX4_ISFINITE(_attc->get_calibrated_airspeed()) && isFrontTransitionCompletedBase() &&
                fresh(_joints.timestamp_sample) && fresh(_allocation.timestamp) &&
                fresh(_local_pos->timestamp) && fresh(_v_att->timestamp) &&
                _local_pos->z_valid && _local_pos->v_z_valid &&
                fabsf(_local_pos->vz) < 0.3f &&
-               fabsf(_local_pos->z - _local_position_z_start_of_transition) < 0.5f &&
+               fabsf(_local_pos->z - _local_position_z_start_of_transition) < alt_band &&
                _allocation.airspeed_valid && !_allocation.surface_saturated &&
                _allocation.surface_share > 0.f;
   for (int i = 0; i < 2; ++i) {

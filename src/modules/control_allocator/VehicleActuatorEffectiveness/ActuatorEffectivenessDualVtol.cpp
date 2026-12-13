@@ -701,7 +701,7 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
   // the wing took over); folding immediately at FW entry also sank
   // ~1.7 m through the post-transition window (pod rotation vs the
   // slow TECS pitch loop). So fold-in starts 4 s into forward flight
-  // at 0.10 rad/s. Untilting is fast (0.5 rad/s) at the start of the
+  // at 0.10 rad/s. Untilting is fast (1.0 rad/s) at the start of the
   // back transition, while the motors are still stopped: spooling them
   // first and untilting slowly produced a +5.7 m balloon as vertical
   // thrust appeared suddenly near hover recovery.
@@ -711,7 +711,7 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
   if(phase==FlightPhase::FORWARD_FLIGHT && _fw_phase_time>4.f){
    fold_target=-dvh::pi/2.f; // fold backward (motors trail aft)
   }
-  const float fold_rate = fold_target>_nacelle_fold_rad ? 0.10f : 0.5f;
+  const float fold_rate = fold_target>_nacelle_fold_rad ? 0.10f : 1.0f;
   const float fold_step=fold_rate*dt_bounded;
   _nacelle_fold_rad+=dvh::bound(fold_target-_nacelle_fold_rad,-fold_step,fold_step);
   const float fold_frac=dvh::bound(std::fabs(_nacelle_fold_rad)/(dvh::pi/2.f),0.f,1.f);
@@ -724,7 +724,7 @@ void ActuatorEffectivenessDualVtol::updateSetpoint(const matrix::Vector<float,NU
   // timing this tuning was verified against (measured sink inside the
   // transition window is <0.7 m in all fold configurations; larger
   // readings were landing-descent contamination after recovery).
-  if(phase==FlightPhase::TRANSITION_FF_TO_HF && fold_frac>0.02f){out(0)=0.f;out(1)=0.f;}
+  if(phase==FlightPhase::TRANSITION_FF_TO_HF && fold_frac>0.35f){out(0)=0.f;out(1)=0.f;}
  }
  auto achieved=dvh::forward(_cfg,_previous);
  diag.rotor_forward_force=achieved[3];

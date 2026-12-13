@@ -280,7 +280,14 @@ bool VtolType::isFrontTransitionAltitudeLoss()
 	if (_param_vt_qc_t_alt_loss.get() > FLT_EPSILON && _local_pos->z_valid && _v_control_mode->flag_control_altitude_enabled
 	    && (_common_vtol_mode == mode::TRANSITION_TO_FW || hrt_elapsed_time(&_trans_finished_ts) < 5_s)) {
 
-		result = _local_pos->z - _local_position_z_start_of_transition > _param_vt_qc_t_alt_loss.get();
+		// Max-acceleration mode (latched by mc_pos_control only when
+		// high enough above ground) relaxes the loss band: the forward
+		// tilt surge needed to break the low-speed trap legitimately
+		// bobs altitude by more than the stock 1 m band.
+		const float loss_limit = _attc->maxAccelActive()
+					 ? math::max(_param_vt_qc_t_alt_loss.get(), _param_dvt_maxacc_loss.get())
+					 : _param_vt_qc_t_alt_loss.get();
+		result = _local_pos->z - _local_position_z_start_of_transition > loss_limit;
 	}
 
 	return result;

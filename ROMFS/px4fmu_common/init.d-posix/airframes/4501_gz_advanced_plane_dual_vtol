@@ -43,6 +43,12 @@ param set DVT_HOV_ALT 2
 # excursions from gust compensation); 0.6 m/s mean still blocks
 # sustained drift while permitting gusty-hover transitions.
 param set DVT_HOV_VXY 0.6
+# Max-acceleration transition mode (opt-in): full pusher + forward lift
+# tilt at transition start, relaxed altitude-loss band, only above
+# DVT_MAXACC_ALT. For wind operations set DVT_MAXACC_EN=1 at runtime.
+param set-default DVT_MAXACC_EN 0
+param set-default DVT_MAXACC_ALT 10
+param set-default DVT_MAXACC_LOSS 2.5
 param set THR_MDL_FAC 0
 param set CA_R_REV 0
 param set CA_FAILURE_MODE 0

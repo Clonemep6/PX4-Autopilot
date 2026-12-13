@@ -91,6 +91,7 @@
 #include <uORB/topics/vehicle_thrust_setpoint.h>
 #include <uORB/topics/vehicle_torque_setpoint.h>
 #include <uORB/topics/vtol_vehicle_status.h>
+#include <uORB/topics/dvt_transition_status.h>
 
 using namespace time_literals;
 
@@ -185,6 +186,11 @@ public:
   }
 
   float get_home_position_z() { return _home_position_z; }
+  bool maxAccelActive() const {
+    return _maxaccel_active && _dvt_transition_status.timestamp != 0 &&
+           hrt_absolute_time() >= _dvt_transition_status.timestamp &&
+           hrt_absolute_time() - _dvt_transition_status.timestamp < 300_ms;
+  }
   float get_calibrated_airspeed() {
     if (isDualVtol() && (_time_last_airspeed_update == 0 ||
                         hrt_elapsed_time(&_time_last_airspeed_update) > 1_s)) {
@@ -224,6 +230,7 @@ private:
   uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
   uORB::Subscription _vehicle_cmd_sub{ORB_ID(vehicle_command)};
   uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+  uORB::Subscription _dvt_transition_status_sub{ORB_ID(dvt_transition_status)};
 
   uORB::Publication<normalized_unsigned_setpoint_s> _flaps_setpoint_pub{
       ORB_ID(flaps_setpoint)};
@@ -270,6 +277,8 @@ private:
   vehicle_local_position_setpoint_s _local_pos_sp{};
   vehicle_status_s _vehicle_status{};
   vtol_vehicle_status_s _vtol_vehicle_status{};
+  dvt_transition_status_s _dvt_transition_status{};
+  bool _maxaccel_active{false};
   vtol_vehicle_status_s _prev_published_vtol_vehicle_status{};
   float _home_position_z{NAN};
   float _calibrated_airspeed{NAN};

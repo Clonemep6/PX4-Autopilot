@@ -421,6 +421,7 @@ void MulticopterPositionControl::Run()
 
 		_vehicle_land_detected_sub.update(&_vehicle_land_detected);
 		_dvt_vehicle_status_sub.update(&_dvt_vehicle_status);
+		_airspeed_sub.update(&_airspeed);
 
 		if (_hover_thrust_estimate_sub.updated()) {
 			hover_thrust_estimate_s hte;
@@ -648,6 +649,64 @@ void MulticopterPositionControl::Run()
 				}
 			}
 
+			// Max-acceleration transition latch (DVT_MAXACC_EN): engaged
+			// at forward-transition start only when enabled and high
+			// enough above ground for the relaxed altitude bands
+			// (enforced in vtol_att_control) to be safe. The mode acts
+			// via the stagnation feed-forward ramp below; pusher
+			// throttle stays stock.
+			if (_vehicle_land_detected.landed && vehicle_local_position.z_valid) {
+				_maxacc_ground_z = vehicle_local_position.z;
+			}
+
+			const bool trans_fw = _dvt_vehicle_status.in_transition_to_fw;
+
+			if (trans_fw && !_maxacc_prev_trans_fw) {
+				_trans_fw_since = hrt_absolute_time();
+				const float height = PX4_ISFINITE(_maxacc_ground_z)
+						     ? _maxacc_ground_z - vehicle_local_position.z : NAN;
+				_maxaccel_active = _param_dvt_maxacc_en.get() == 1 && _param_dvh_ca_airframe.get() == 9
+						   && PX4_ISFINITE(height) && height >= _param_dvt_maxacc_alt.get();
+			}
+
+			// No IAS-based deactivation: releasing the relaxed bands
+			// mid-escape re-armed the stock 1 m loss band while altitude
+			// was still bobbling from the FF ramp (measured chute at
+			// IAS 16). The latch simply holds until the transition ends;
+			// pusher throttle is stock throughout, so there is no
+			// overspeed to shed.
+			if (!trans_fw) {
+				_maxaccel_active = false;
+			}
+
+			_maxacc_prev_trans_fw = trans_fw;
+
+			// Max-accel wind-trap escape: if the transition stagnates
+			// below 6 m/s for >4 s (headwind equilibrium: pusher vs
+			// backward FF + drag), ramp the accel feed-forward down to
+			// zero over 6 s so the pusher accelerates unopposed without
+			// a tilt step. Negation/step variants bobbed altitude
+			// through the loss band; the slow ramp keeps the pitch
+			// loop's transient inside it. Calm transitions cross
+			// 8 m/s at ~3 s and never trigger. The latch releases when
+			// the transition ends (trans_fw goes false).
+			if (_maxaccel_active && PX4_ISFINITE(_airspeed.calibrated_airspeed_m_s)
+			    && _airspeed.calibrated_airspeed_m_s < 6.f
+			    && hrt_elapsed_time(&_trans_fw_since) > 4_s) {
+				if (_trans_stagnant_since == 0) {
+					_trans_stagnant_since = hrt_absolute_time();
+				}
+
+				const float scale = math::constrain(
+					1.f - static_cast<float>(hrt_elapsed_time(&_trans_stagnant_since)) * 1e-6f / 6.f,
+					0.f, 1.f);
+				control_setpoint.acceleration[0] *= scale;
+				control_setpoint.acceleration[1] *= scale;
+
+			} else {
+				_trans_stagnant_since = 0;
+			}
+
 			_control.setInputSetpoint(control_setpoint);
 
 			// update states
@@ -849,13 +908,15 @@ void MulticopterPositionControl::publishDvtTransitionStatus(uint64_t timestamp_s
 	status.heading_setpoint = output.heading;
 	status.altitude_setpoint = output.altitude;
 	status.pitch_setpoint = output.pitch;
+	status.max_accel_active = _maxaccel_active;
 
 	if (_dvt_last_status.timestamp == 0 || status.timestamp >= _dvt_last_status.timestamp + 100_ms
 	    || status.state != _dvt_last_status.state || status.inhibit_reason != _dvt_last_status.inhibit_reason
 	    || status.forward_authorized != _dvt_last_status.forward_authorized
 	    || status.override_active != _dvt_last_status.override_active
 	    || status.hover_ready != _dvt_last_status.hover_ready
-	    || status.accepted_request_counter != _dvt_last_status.accepted_request_counter) {
+	    || status.accepted_request_counter != _dvt_last_status.accepted_request_counter
+	    || status.max_accel_active != _dvt_last_status.max_accel_active) {
 		_dvt_transition_status_pub.publish(status);
 		_dvt_last_status = status;
 	}

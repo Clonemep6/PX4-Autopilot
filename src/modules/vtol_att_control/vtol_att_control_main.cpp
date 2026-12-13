@@ -108,6 +108,8 @@ bool VtolAttitudeControl::init() {
 
 void VtolAttitudeControl::vehicle_status_poll() {
   _vehicle_status_sub.copy(&_vehicle_status);
+  _dvt_transition_status_sub.update(&_dvt_transition_status);
+  _maxaccel_active = _dvt_transition_status.max_accel_active;
 
   // abort front transition when Return is triggered
   if (_vehicle_status.nav_state ==
