@@ -2274,3 +2274,11 @@ captures publish.
   entry loss ~0.4 m, back excursion varies 1.8–5.3 m run-to-run
   with entry conditions, no failures). Shipped config = HEAD
   (gate mean fix + DVT_HOV_VXY=0.6); wind experiments reverted.
+- Addendum (wind11–13): FF negate-on-stagnation, FF zero-step and
+  FF ramp-down all escape the trap (IAS builds through blend) but
+  bobble altitude through the 1 m loss band → quad-chute within
+  ~6 s. Bench closed: any FF manipulation strong enough to escape
+  trips the loss band at low IAS in wind. Working tree reverted
+  to HEAD (mc_pos_control FF experiments removed); calm6-verified
+  configuration is the shipped baseline. Future: blend-weight by
+  ground speed, or larger real pusher margin.

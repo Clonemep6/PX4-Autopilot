@@ -137,6 +137,20 @@ Measured cost is small: back-transition excursion 1.77 m vs
 1.35 m unfolded (balloon +1.33 m, trough −0.44 m, recovery
 −0.37 m from start altitude).
 
+Wind testing (gz submodule `make_wind_world.sh` + `wind_gusts.sh`,
+boot with `PX4_GZ_WORLD=default_wind`): toggleable wind with
+runtime gust modulation via the `/world/default_wind/wind/` topic
+(mean + sine gust + noise; peak ≈ mean·(1+amp)+3σ). Transitions are
+accepted in wind via the dwell-mean hover gate
+(`DVT_HOV_VXY=0.6`; raise at runtime for ≳4 m/s steady wind).
+Known limitation: forward transition into a ≥4 m/s *headwind* can
+trap below blend speed (pusher vs transition feedforward + drag
+equilibrium) and timeout into a quad-chute; several escape fixes
+(boost, FF zero/negate/ramp) were tried and reverted — all trip
+the altitude-loss band. Do not set per-link `enable_wind` in the
+model: gz then applies bounding-box drag in all worlds and breaks
+calm transitions.
+
 Speed profile (runs spd1–spd3): MC cruise now **8 m/s**
 (`MPC_XY_CRUISE=8`, `VEL_MAX=10`, `ACC_HOR=2.0`, `JERK_AUTO=1.2`,
 `DVH_POS_TILT=14` — for DVH airframes the AUTO trajectory accel
