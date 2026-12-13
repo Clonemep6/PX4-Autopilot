@@ -356,8 +356,11 @@ param set-default EKF2_BARO_NOISE 0.3
 # NOTE: MPC_XY_VEL_P_ACC (yaml min 1.2) is below its metadata minimum. Check with
 # `param show MPC_XY_VEL_P_ACC` after boot; if it was clamped, lower the min in
 # multicopter_position_control_gain_params.yaml and rebuild.
-param set-default MC_ROLL_P 0.5
-param set-default MC_ROLLRATE_P 0.20
+# Roll loop stiffened from 0.5/0.20: at the 2 m/s climb profile the
+# thrust ramp excited a ~0.4 Hz roll wander (+-5.6 deg) while pitch
+# (P=2.0) stayed steady and settled hover was calm (std 0.35 deg).
+param set MC_ROLL_P 0.6
+param set MC_ROLLRATE_P 0.24
 param set-default MC_ROLLRATE_I 0.01
 param set-default MC_PITCH_P 2.0
 param set-default MC_PITCHRATE_P 0.12
