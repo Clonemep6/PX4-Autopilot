@@ -81,3 +81,8 @@ re-identification of DVT_S2/S3 aero coefficients — see DUAL_VTOL_DEMO.md §3.
   troughs are ≥−0.70 m in all fold configs. fold11 final:
   excursion 1.77 m vs 1.35 m baseline, balloon +1.33 m, trough
   −0.44 m, entry loss 0.44 m. Pushed at user request.
+- `11ebbf1185` fold direction flipped to −90° (aft). `95875bdccb`
+  roll loop stiffened 0.5/0.20 → 0.6/0.24 (hard set): climb roll
+  std 2.31°→0.92°, descent 0.42°, hover 0.13°; 0.7/0.28 was tested
+  and rejected (fwd-transition balloon via allocation coupling).
+  Verified fold13 full sequence clean. Pushed at user request.

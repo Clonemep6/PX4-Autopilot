@@ -125,9 +125,9 @@ MIN/STALL change lowers the `fw_rate_control` scaling cap
 +1.75 m → +1.11 m). Verified: RTL at full defaults completes
 (climb IAS ≥19.8 m/s, pitch_sp ≤11.2°), demo sequence clean.
 
-Nacelle fold (runs fold4–fold11): in steady forward flight the two
-lift-motor nacelles rotate to **+90°** (horizontal thrust axis) and
-back to neutral/control-active in MC
+Nacelle fold (runs fold4–fold13): in steady forward flight the two
+lift-motor nacelles rotate **backward to −90°** (motors trail aft)
+and back to neutral/control-active in MC
 (`ActuatorEffectivenessDualVtol` fold state; fold-in 0.10 rad/s
 starting 4 s after FW entry, untilt 0.5 rad/s at back-transition
 with motors held off until untilted). Folding *during* the forward

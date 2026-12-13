@@ -2231,3 +2231,19 @@ captures publish.
   0.44 m, nacelles ±90.0°/neutral. Near-baseline smoothness with
   the fold feature retained. The ≥10 m back-transition caution
   below is superseded by these in-window numbers.
+
+## Backward fold + roll stability (2026-12-12, runs fold12/fold13)
+
+- Fold direction flipped to −90° (motors trail aft) per user
+  request (11ebbf1185): fold_frac uses fabs(fold); verified
+  nacelles reach exactly −90.0° both in FW (fold12/fold13).
+- Roll wander during 2 m/s climb diagnosed: std 2.31° (±5.6°,
+  ~0.4 Hz) vs hover 0.35° and pitch 0.38° — detuned roll loop
+  (0.5/0.20) limit-cycling under thrust-ramp excitation.
+  0.7/0.28 fixed roll (0.54°) but ballooned altitude +2 m in the
+  fwd transition (29.6 s, allocation coupling at unload) via the
+  ±0.5 m wing-ready gate. Shipped 0.6/0.24 (95875bdccb, hard set):
+  climb roll std 0.92°, descent 0.42°, hover 0.13°, fwd transition
+  restored 11.2 s ±0.3 m, entry loss 0.35 m, back excursion
+  2.65 m (balloon +0.58, trough −2.07, dur 21 s — duration varies
+  widely run-to-run in all fold configs; single-run noise).
