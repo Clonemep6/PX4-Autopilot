@@ -2300,6 +2300,13 @@ captures publish.
   (shipped airframe default remains 0.6; raise at runtime in wind).
   Max wind tested: 7 m/s steady headwind. Landing drift in wind
   (19–25 m) is the weak-XY-gain steady-state error, by design.
+- Post-transition hold fix (b0e1f31c76): in AUTO_LOITER the loiter
+  setpoint stayed anchored at takeoff, so after a FW excursion +
+  back-transition the vehicle flew home instead of holding the
+  recovery point. Loiter::on_active now detects the
+  FIXED_WING->ROTARY_WING edge and re-anchors via
+  set_loiter_position() (braking hold at current pos/alt). Verified:
+  recovery at (-420,226) m holds position instead of returning.
 - Remaining sim gaps closed: 5 m calm sequence (low5: fwd 11.3 s,
   back trough GT 4.0 m AGL, clean) and RTL-from-FW in 4 m/s wind
   (wind20: fwd loss 1.28 m inside relaxed band, back trough
