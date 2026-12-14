@@ -2300,3 +2300,9 @@ captures publish.
   (shipped airframe default remains 0.6; raise at runtime in wind).
   Max wind tested: 7 m/s steady headwind. Landing drift in wind
   (19–25 m) is the weak-XY-gain steady-state error, by design.
+- Remaining sim gaps closed: 5 m calm sequence (low5: fwd 11.3 s,
+  back trough GT 4.0 m AGL, clean) and RTL-from-FW in 4 m/s wind
+  (wind20: fwd loss 1.28 m inside relaxed band, back trough
+  −7.94 m rel descend-alt start, recovery+landing clean, drift
+  23 m). DVT_HOV_VXY shipped at 2.0 max (8302af0bce, calm7
+  verified identical) so no per-wind parameter changes needed.

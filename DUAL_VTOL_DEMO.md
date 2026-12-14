@@ -156,8 +156,13 @@ unopposed, and both altitude bands (quad-chute loss, wing-ready
 gate) relax to `DVT_MAXACC_LOSS` (2.5 m) while active. In calm air
 the mode is inert (IAS crosses blend speed at ~3 s). Verified:
 steady 7 m/s headwind and gusty 4±50% wind both complete
-transitions and landings; landing drift in wind (weak XY gains)
-is the steady-state position error, by design.
+transitions and landings, including RTL from FW in 4 m/s wind
+(forward loss 1.28 m inside the relaxed band; back-transition
+trough −7.9 m from the 15 m descend altitude — raise
+`RTL_DESCEND_ALT` at runtime in strong wind for more margin).
+Landing drift in wind (weak XY gains) is the steady-state
+position error, by design. Low-altitude (5 m) calm sequence also
+verified: back-transition trough 4.0 m AGL.
 
 Speed profile (runs spd1–spd3): MC cruise now **8 m/s**
 (`MPC_XY_CRUISE=8`, `VEL_MAX=10`, `ACC_HOR=2.0`, `JERK_AUTO=1.2`,
