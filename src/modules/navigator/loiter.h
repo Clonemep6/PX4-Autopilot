@@ -44,6 +44,7 @@
 #include "mission_block.h"
 
 #include <px4_platform_common/module_params.h>
+#include <uORB/topics/vehicle_status.h>
 
 class Loiter : public MissionBlock, public ModuleParams
 {
@@ -73,6 +74,7 @@ private:
 	void updateHeadingToRoi();
 
 	bool _loiter_at_last_link_position_executed{false};
+	uint8_t _prev_vehicle_type{vehicle_status_s::VEHICLE_TYPE_ROTARY_WING};
 
 	hrt_abstime _reposition_yaw_timestamp{0}; ///< time of the last reposition with an explicit yaw, 0 if none
 

@@ -68,6 +68,8 @@ Loiter::on_activation()
 		set_loiter_position(previous_setpoint);
 	}
 
+	_prev_vehicle_type = _navigator->get_vstatus()->vehicle_type;
+
 	// reset cruising speed to default
 	_navigator->reset_cruising_speed();
 }
@@ -75,6 +77,20 @@ Loiter::on_activation()
 void
 Loiter::on_active()
 {
+	// A VTOL that finished its back-transition to multirotor while in
+	// Hold re-anchors the loiter at the recovery position (current
+	// altitude included) instead of returning to the takeoff loiter
+	// point, which is typically hundreds of metres behind it.
+	const uint8_t vehicle_type = _navigator->get_vstatus()->vehicle_type;
+
+	if (_prev_vehicle_type == vehicle_status_s::VEHICLE_TYPE_FIXED_WING
+	    && vehicle_type == vehicle_status_s::VEHICLE_TYPE_ROTARY_WING
+	    && !_navigator->get_land_detected()->landed) {
+		set_loiter_position(_navigator->get_position_setpoint_triplet()->current);
+	}
+
+	_prev_vehicle_type = vehicle_type;
+
 	if (_navigator->get_reposition_triplet()->current.valid
 	    && hrt_elapsed_time(&_navigator->get_reposition_triplet()->current.timestamp) < 500_ms) {
 		reposition();
