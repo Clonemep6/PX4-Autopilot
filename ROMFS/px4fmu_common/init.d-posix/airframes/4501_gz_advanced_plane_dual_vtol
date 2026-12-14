@@ -38,14 +38,15 @@ param set DVT_COOP_EN 0
 param set DVT_PITCH_SP 0
 param set DVT_HOV_ALT 2
 # Mean (dwell-window) horizontal speed allowed for transition
-# acceptance. The default 0.3 m/s instantaneous limit permanently
-# rejected transitions in 4 m/s gusting wind (hover ground-speed
-# excursions from gust compensation); 0.6 m/s mean still blocks
-# sustained drift while permitting gusty-hover transitions.
-param set DVT_HOV_VXY 0.6
-# Max-acceleration transition mode (opt-in): full pusher + forward lift
-# tilt at transition start, relaxed altitude-loss band, only above
-# DVT_MAXACC_ALT. For wind operations set DVT_MAXACC_EN=1 at runtime.
+# acceptance, maxed by default so windy-day operations need no
+# parameter changes: wind compensation routinely puts mean hover
+# ground speed at 0.8-2 m/s, while the altitude-error, vertical-speed
+# and dwell criteria still gate acceptance in calm air.
+param set DVT_HOV_VXY 2.0
+# Max-acceleration transition mode (opt-in): on stagnation below
+# 6 m/s the backward accel feed-forward ramps to zero (pusher
+# unopposed) with altitude bands relaxed, only above
+# DVT_MAXACC_ALT. Inert in calm air; enable for wind operations.
 param set-default DVT_MAXACC_EN 0
 param set-default DVT_MAXACC_ALT 10
 param set-default DVT_MAXACC_LOSS 2.5
