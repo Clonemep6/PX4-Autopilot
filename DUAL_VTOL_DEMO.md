@@ -142,8 +142,8 @@ boot with `PX4_GZ_WORLD=default_wind`): toggleable wind with
 runtime gust modulation via the `/world/default_wind/wind/` topic
 (mean + sine gust + noise; peak ≈ mean·(1+amp)+3σ). Transitions are
 accepted in wind via the dwell-mean hover gate
-(`DVT_HOV_VXY=0.6`; raise at runtime to ~1.2–2.0 for ≳4 m/s steady
-wind). Do not set per-link `enable_wind` in the model: gz then
+(`DVT_HOV_VXY=2.0` shipped maximum — no per-wind parameter changes
+needed). Do not set per-link `enable_wind` in the model: gz then
 applies bounding-box drag in all worlds and breaks calm transitions.
 
 **Max-acceleration mode** (`DVT_MAXACC_EN=1`, opt-in): for windy-day

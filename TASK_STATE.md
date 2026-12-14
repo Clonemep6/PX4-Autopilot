@@ -2274,6 +2274,10 @@ captures publish.
   entry loss ~0.4 m, back excursion varies 1.8–5.3 m run-to-run
   with entry conditions, no failures). Shipped config = HEAD
   (gate mean fix + DVT_HOV_VXY=0.6); wind experiments reverted.
+- DVT_HOV_VXY shipped at 2.0 (param max, 8302af0bce): no runtime
+  adjustment needed across wind conditions; calm verified
+  identical (calm7: 11.2 s, zero rejections). Max-accel remains
+  the opt-in escape for the headwind trap itself.
 - Addendum (wind11–13): FF negate-on-stagnation, FF zero-step and
   FF ramp-down all escape the trap (IAS builds through blend) but
   bobble altitude through the 1 m loss band → quad-chute within
